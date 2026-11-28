@@ -100,6 +100,8 @@
     <span class="grp">Vitesse max <input id="nVit" type="number" min="0" max="200" value="80"> km/h <button id="bLimit" type="button">Limiter (rail visé)</button></span>
     <button id="bUnArret" type="button">Poser un arrêt (visé)</button>
     <button id="bSupMetro" type="button">Supprimer les métros</button>
+    <button id="bTour" type="button">Créer une tour (pierre lumineuse)</button>
+    <button id="bSupTour" type="button">Supprimer les tours</button>
     <button id="bSupVoie" type="button">Supprimer la voie</button>
     <button id="bSupArrets" type="button">Supprimer les arrêts</button>
     <span class="grp">Arrêts tous les <input id="nArrets" type="number" min="10" max="20000" value="700"> blocs <button id="bArrets" type="button">Poser les arrêts</button></span>
@@ -129,7 +131,7 @@
 <script>
 (function(){
 'use strict';
-const H=96,CS=16,SEA=22;
+const H=320,CS=16,SEA=22;
 const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1492,16 +1494,19 @@ function buildTree(x,y,z,tt){
   else{layer(th-2,3,true);layer(th-1,3,true);layer(th,2,true);layer(th+1,1,false)}
   return true;
 }
+const TREELOG=new Set(),TREELEAF=new Set([6]);
+TREETYPES.forEach(q=>{TREELOG.add(q.log);TREELEAF.add(q.leaf)});
+TREELOG.add(5);TREELOG.add(26);
 function fellTree(x,y,z,logId){
-  const tt=TREETYPES.find(q=>q.log===logId);
+  const tt=TREELOG.has(logId)?{log:logId}:null;
   if(!tt)return 0;
   const seen=new Set(),q=[],cells=[];let leaves=0,logs=0;
-  const ok=(a,b,c)=>{const v=get(a,b,c);return v===tt.log||v===tt.leaf};
+  const ok=(a,b,c)=>{const v=get(a,b,c);return TREELOG.has(v)||TREELEAF.has(v)};
   const push=(a,b,c)=>{if(Math.abs(a-x)>4||Math.abs(c-z)>4||b<y-12||b>y+14)return;const k=a+','+b+','+c;if(seen.has(k)||!ok(a,b,c))return;seen.add(k);q.push([a,b,c])};
   for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])push(x+d[0],y+d[1],z+d[2]);
   for(let i=0;i<q.length&&i<900;i++){
     const c=q[i];cells.push(c);
-    if(get(c[0],c[1],c[2])===tt.leaf)leaves++;else logs++;
+    if(TREELEAF.has(get(c[0],c[1],c[2])))leaves++;else logs++;
     for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])push(c[0]+d[0],c[1]+d[1],c[2]+d[2]);
   }
   if(!leaves)return 0;
@@ -2273,6 +2278,7 @@ function frame(now){
   if(h){hl.visible=true;hl.position.set(h.x+.5,h.y+.5,h.z+.5)}else hl.visible=false;
   updateSignBtn(h);
   renderer.render(scene,camera);
+  drawTowers();
   if(nameTimer>0){nameTimer-=dt;nameEl.style.opacity=Math.min(1,nameTimer*2)}
   saveT+=dt;if(saveT>5){saveT=0;if(needSave)saveNow()}
   fpsA+=dt;fpsN++;
@@ -2282,6 +2288,77 @@ function frame(now){
     const modes=(P.fly||P.fast||P.noclip)&&creative?'<br>'+[P.fly?'Vol':'',P.fast?'Rapide':'',P.noclip?'Traverse-murs':''].filter(Boolean).join(' · '):'';
     infoEl.innerHTML=(cur?cur.name:'Cubix')+' · '+fps+' i/s<br>X '+P.x.toFixed(1)+' Y '+P.y.toFixed(1)+' Z '+P.z.toFixed(1)+'<br>'+bi+modes+(riding?'<br>Métro '+Math.round(riding.v*3.6)+' km/h':'');
   }
+}
+/* ---------- Tours repères (pierre lumineuse, visibles partout) ---------- */
+const towM=[];
+const towCv=document.createElement('canvas');
+towCv.style.cssText='position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:5';
+if(document.body)document.body.appendChild(towCv);
+function buildTowers(){
+  towM.forEach(g=>scene.remove(g));towM.length=0;
+  ((cur&&cur.towers)||[]).forEach(t=>{
+    const hgt=t.y1-t.y0+1;
+    [[1.02,.75,0xfff3b0],[2.6,.16,0xffd860]].forEach(o=>{
+      const mm=new THREE.Mesh(new THREE.BoxGeometry(o[0],hgt+2,o[0]),new THREE.MeshBasicMaterial({color:o[2],transparent:true,opacity:o[1],depthTest:false,depthWrite:false,fog:false}));
+      mm.position.set(t.x+.5,t.y0+hgt/2,t.z+.5);mm.renderOrder=60;mm.frustumCulled=false;scene.add(mm);towM.push(mm);
+    });
+  });
+}
+function createTower(){
+  const h=raycast();
+  if(!h){say('Visez le sol à l\'endroit où construire la tour, puis recliquez.','#ff8a8a');return}
+  const lum=ID('Pierre lumineuse');if(!(lum>0)){say('Pierre lumineuse introuvable.','#ff8a8a');return}
+  const x=h.x,z=h.z,y0=h.y+1,y1=Math.min(H-1,y0+199);
+  for(let y=y0;y<=y1;y++)setBlock(x,y,z,lum);
+  if(!cur.towers)cur.towers=[];
+  cur.towers.push({x,z,y0,y1});needSave=true;buildTowers();
+  say('Tour n°'+cur.towers.length+' créée : '+(y1-y0+1)+' blocs de pierre lumineuse, visible de partout (x='+x+' z='+z+').','#a8e6ff');
+}
+function deleteTowers(){
+  const ts=(cur&&cur.towers)||[];let n=0;
+  for(const t of ts){if(!chunkMap.has(ckey(t.x>>4,t.z>>4)))genChunk(t.x>>4,t.z>>4);for(let y=t.y0;y<=t.y1;y++)if(get(t.x,y,t.z)===ID('Pierre lumineuse'))setBlock(t.x,y,t.z,0);n++}
+  if(cur)cur.towers=[];needSave=true;buildTowers();
+  say(n?n+' tour(s) supprimée(s).':'Aucune tour à supprimer.','#ffd86b');
+}
+const _tv=new THREE.Vector3();
+function drawTowers(){
+  const ts=(cur&&cur.towers)||[];
+  try{
+    const w=window.innerWidth,h=window.innerHeight;
+    if(towCv.width!==w||towCv.height!==h){towCv.width=w;towCv.height=h}
+    const g=towCv.getContext('2d');g.clearRect(0,0,w,h);
+    if(!ts.length||mode!=='game')return;
+    const mi=camera.matrixWorldInverse;
+    ts.forEach((t,i)=>{
+      const pts=[[t.y0],[ (t.y0+t.y1)/2 ],[t.y1+1]].map(a=>{
+        _tv.set(t.x+.5,a[0],t.z+.5);const c=_tv.clone().applyMatrix4(mi);
+        const front=c.z<0;_tv.set(t.x+.5,a[0],t.z+.5).project(camera);
+        return{front,sx:(_tv.x+1)/2*w,sy:(1-_tv.y)/2*h,cx:c.x,cy:c.y};
+      });
+      const dist=Math.round(Math.hypot(t.x+.5-P.x,t.z+.5-P.z));
+      const lab='Tour '+(i+1)+' · '+(dist>=1000?(dist/1000).toFixed(1)+' km':dist+' m');
+      const a=pts[0],b=pts[2],mid=pts[1];
+      if(a.front&&b.front){
+        g.save();g.lineCap='round';
+        g.strokeStyle='rgba(255,220,110,.35)';g.lineWidth=9;g.beginPath();g.moveTo(a.sx,a.sy);g.lineTo(b.sx,b.sy);g.stroke();
+        g.strokeStyle='rgba(255,250,215,.95)';g.lineWidth=3;g.beginPath();g.moveTo(a.sx,a.sy);g.lineTo(b.sx,b.sy);g.stroke();
+        g.restore();
+        const lx=Math.max(70,Math.min(w-70,b.sx)),ly=Math.max(22,Math.min(h-22,b.sy-12));
+        g.font='bold 14px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='rgba(0,0,0,.8)';g.strokeText(lab,lx,ly);g.fillStyle='#ffe9a0';g.fillText(lab,lx,ly);
+      }
+      if(!(a.front&&b.front&&Math.abs(mid.sx-w/2)<w/2&&mid.front)||mid.sx<0||mid.sx>w){
+        let dx=mid.cx,dy=-mid.cy;if(!mid.front){dx=-dx;dy=-dy}
+        const ang=Math.atan2(dy,dx),mg=46,ex=w/2+Math.cos(ang)*(w/2-mg)*1,ey=h/2+Math.sin(ang)*(h/2-mg)*1;
+        const px=Math.max(mg,Math.min(w-mg,ex)),py=Math.max(mg,Math.min(h-mg,ey));
+        g.save();g.translate(px,py);g.rotate(ang);
+        g.fillStyle='rgba(255,220,110,.95)';g.strokeStyle='rgba(0,0,0,.7)';g.lineWidth=3;
+        g.beginPath();g.moveTo(16,0);g.lineTo(-10,-11);g.lineTo(-10,11);g.closePath();g.stroke();g.fill();g.restore();
+        g.font='bold 13px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='rgba(0,0,0,.8)';
+        const tx=Math.max(70,Math.min(w-70,px)),ty=py+(py>h/2?-22:30);
+        g.strokeText(lab,tx,ty);g.fillStyle='#ffe9a0';g.fillText(lab,tx,ty);
+      }
+    });
+  }catch(e){}
 }
 function resize(){
   const w=window.innerWidth,h=window.innerHeight;
@@ -3391,6 +3468,8 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
   document.getElementById('bMetros').addEventListener('click',()=>go('/metros_'+Math.max(10,parseInt(document.getElementById('nMetros').value,10)||800)));
   document.getElementById('nMetros').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCmd();if(e.key==='Enter'){e.preventDefault();document.getElementById('bMetros').click()}});
   document.getElementById('nMetros').addEventListener('keyup',e=>e.stopPropagation());
+  document.getElementById('bTour').addEventListener('click',()=>go('/creer_tour'));
+  document.getElementById('bSupTour').addEventListener('click',()=>go('/supprimer_tours'));
   document.getElementById('bSupVoie').addEventListener('click',()=>go('/supprimer_voie'));
   document.getElementById('bSupArrets').addEventListener('click',()=>go('/supprimer_arrets_metro'));
   bA.addEventListener('click',()=>go('/arrets_'+Math.max(10,parseInt(nA.value,10)||700)));
@@ -3526,6 +3605,8 @@ function runCommand(line){
   if(line[0]!=='/'){say('<Vous> '+line);return}
   const parts=line.slice(1).trim().split(/\s+/),cmd=norm(parts[0]||''),args=parts.slice(1);
   let _m;
+  if(cmd==='creer_tour'||cmd==='tour'||cmd==='delimiter_tour'){createTower();return}
+  if(cmd==='supprimer_tours'||cmd==='supprimer_tour'){deleteTowers();return}
   if((_m=/^metros?_?(\d+)$/.exec(cmd))||(cmd==='metros'&&args[0])){trainsEvery(Math.max(10,parseInt(_m?_m[1]:args[0],10)||800));return}
   if(cmd==='supprimer_metro'||cmd==='supprimer_metros'||cmd==='supprimer_les_metros'){const n=trains.length;trains.slice().forEach(t=>removeTrain(t));needSave=true;say(n?n+' métro(s) supprimé(s).':'Aucun métro à supprimer.','#ffd86b');return}
   if((_m=/^(?:limite_?vitesse|vitesse_?limite|limiter_?vitesse)_?(\d+)?$/.exec(cmd))){
@@ -3676,7 +3757,7 @@ function startGame(w){
   let g=0;while(collides(P.x,P.y,P.z)&&g++<100)P.y+=1;
   if(!cur.pos)P.y+=.01;
   refreshSlots();select(0);
-  clearVillagers();restoreVillagers();clearMobs();restoreMobs();buildSigns();clearTrains();restoreTrains();buildStops();
+  clearVillagers();restoreVillagers();clearMobs();restoreMobs();buildSigns();clearTrains();restoreTrains();buildStops();buildTowers();
   mode='game';hud=true;applyHud();
   menuEl.style.display='none';
   last=performance.now();
