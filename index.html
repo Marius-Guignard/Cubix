@@ -107,6 +107,7 @@
       <button class="bWx" data-w="neige" type="button">❄️ Neige</button>
       <button class="bWx" data-w="orage" type="button">⛈️ Orage</button>
       <button class="bWx" data-w="auto" type="button">Auto</button></span>
+    <button id="bSon" type="button">🔊 Son on/off</button>
     <button id="bTour" type="button">Créer une tour (pierre lumineuse)</button>
     <button id="bSupTour" type="button">Supprimer les tours</button>
     <button id="bSupVoie" type="button">Supprimer la voie</button>
@@ -1802,7 +1803,8 @@ function ctlTable(){
 document.getElementById('ctl').appendChild(ctlTable());
 
 /* ---------- Entrées ---------- */
-window.addEventListener('keydown',e=>{
+window.addEventListener('pointerdown',sndInit);
+window.addEventListener('keydown',e=>{sndInit();
   if(modalOpen||mode!=='game')return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown'].includes(e.code))e.preventDefault();
   keys[e.code]=true;
@@ -2119,7 +2121,7 @@ function doAction(button,first){
       else if(TOPOF[id]&&get(h.x,h.y+1,h.z)===TOPOF[id])setBlock(h.x,h.y+1,h.z,0);
       const _logId=id;
       setBlock(h.x,h.y,h.z,0);
-      const _extra=fellTree(h.x,h.y,h.z,_logId);
+      const _extra=fellTree(h.x,h.y,h.z,_logId);sndBreak();
       if(!creative){
         bag[id]=(bag[id]||0)+1+_extra;
         if(!HOTBAR.includes(id)){const i=HOTBAR.indexOf(0);if(i>=0)HOTBAR[i]=id}
@@ -2148,7 +2150,7 @@ function doAction(button,first){
         return;
       }
       if(FURNV[id]){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);pid=FURNV[id][Math.abs(fx)>Math.abs(fz)?(fx>0?2:1):(fz>0?0:3)]}
-      setBlock(tx,ty,tz,pid);
+      setBlock(tx,ty,tz,pid);sndPlace();
       if(SIGNK[pid]!==undefined)openSign(tx,ty,tz,SIGNK[pid],true);
       if(pid===WATER)basinFill(tx,ty,tz);
     }
@@ -2249,9 +2251,92 @@ function update(dt){
     }
     P.vy=0;
   }
+  if(P.ground&&!P.fly&&(P.vx||P.vz)){SND.step+=Math.hypot(P.vx,P.vz)*dt;if(SND.step>2.1){SND.step=0;sndStep()}}
   if(P.y<-20)spawn();
   if(damage&&hp<20){hpT+=dt;if(hpT>5){hpT=0;hp++;drawHP()}}
 }
+
+
+// ===== SON =====
+const SND={ctx:null,on:true,master:null,rain:null,wind:null,step:0,amb:6,lastB:0};
+function sndInit(){
+  if(SND.ctx){if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}
+  try{
+    const c=new (window.AudioContext||window.webkitAudioContext)();SND.ctx=c;
+    SND.master=c.createGain();SND.master.gain.value=SND.on?1:0;SND.master.connect(c.destination);
+    const len=c.sampleRate*2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+    SND.nb=b;
+    const mk=(type,fr,q)=>{const s=c.createBufferSource();s.buffer=b;s.loop=true;const f=c.createBiquadFilter();f.type=type;f.frequency.value=fr;f.Q.value=q;const g=c.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(SND.master);s.start();return{g,f}};
+    SND.rain=mk('bandpass',3200,.35);SND.wind=mk('lowpass',420,1.2);
+  }catch(e){SND.ctx=null}
+  return SND.ctx;
+}
+function sTone(f0,f1,dur,type,vol,delay,lp){
+  try{
+  const c=SND.ctx;if(!c||!SND.on||vol<.003)return;
+  const t=c.currentTime+(delay||0),o=c.createOscillator(),g=c.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f0,t);o.frequency.linearRampToValueAtTime(f1,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.03,dur/3));g.gain.linearRampToValueAtTime(0,t+dur);
+  let n=o;if(lp){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;o.connect(f);n=f}
+  n.connect(g);g.connect(SND.master);o.start(t);o.stop(t+dur+.05);
+  }catch(e){}
+}
+function sNoise(dur,vol,fr,type,delay){
+  try{
+  const c=SND.ctx;if(!c||!SND.on||vol<.003)return;
+  const t=c.currentTime+(delay||0),s=c.createBufferSource();s.buffer=SND.nb;
+  const f=c.createBiquadFilter();f.type=type||'lowpass';f.frequency.value=fr;
+  const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);
+  s.connect(f);f.connect(g);g.connect(SND.master);s.start(t,Math.random(),dur+.05);
+  }catch(e){}
+}
+function animalSound(sp,dist){
+  if(!SND.ctx)return;
+  const v=Math.max(0,1-dist/26)*.5;if(v<.02)return;
+  const n=(sp.n||'').toLowerCase();
+  if(sp.aqua)return;
+  if(/vache|boeuf|taureau/.test(n)){sTone(140,95,.9,'sawtooth',v*.7,0,500)}
+  else if(/mouton|ch[eè]vre|agneau|lama/.test(n)){for(let i=0;i<4;i++)sTone(360+i*8,300,.5,'sawtooth',v*.5,0+i*0,900);}
+  else if(/cochon|porc|sanglier/.test(n)){sTone(260,150,.18,'square',v*.4,0,700);sTone(240,130,.22,'square',v*.4,.22,700)}
+  else if(/poule|coq/.test(n)){if(/coq/.test(n)){sTone(500,800,.25,'sawtooth',v*.5,0,2200);sTone(800,500,.5,'sawtooth',v*.5,.3,2200)}else for(let i=0;i<3;i++)sTone(620,420,.09,'square',v*.35,i*.12,1500)}
+  else if(/poussin/.test(n)){for(let i=0;i<3;i++)sTone(2200,2800,.06,'sine',v*.4,i*.09)}
+  else if(/canard|oie/.test(n)){sTone(520,340,.16,'sawtooth',v*.45,0,1400);sTone(520,340,.16,'sawtooth',v*.45,.22,1400)}
+  else if(/[aâ]ne|cheval|poney/.test(n)){sTone(420,700,.35,'sawtooth',v*.5,0,1500);sTone(700,300,.5,'sawtooth',v*.5,.35,1500)}
+  else if(/chien|loup|renard/.test(n)){sNoise(.12,v*.5,700);sTone(260,140,.18,'sawtooth',v*.5,0,900)}
+  else if(/chat|lynx/.test(n)){sTone(600,900,.2,'triangle',v*.5,0);sTone(900,500,.35,'triangle',v*.5,.2)}
+  else if(sp.k==='bird'){for(let i=0;i<3;i++)sTone(2400+Math.random()*900,3200,.08,'sine',v*.35,i*.11)}
+  else sTone(200,150,.4,'sawtooth',v*.35,0,600);
+}
+function sndBreak(){if(!SND.ctx)return;sNoise(.16,.45,1100);sTone(150,70,.1,'square',.18)}
+function sndPlace(){if(!SND.ctx)return;sNoise(.07,.3,700);sTone(190,120,.07,'square',.2)}
+function sndStep(){if(!SND.ctx)return;sNoise(.07,.16+Math.random()*.05,300+Math.random()*250)}
+function thunder(){
+  try{
+  if(!SND.ctx)return;
+  const c=SND.ctx,len=c.sampleRate*2.4,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
+  const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=240;
+  const g=c.createGain();g.gain.value=SND.on?1.1:0;s.connect(f);f.connect(g);g.connect(SND.master);s.start();
+  }catch(e){}
+}
+function soundTick(dt,dayF){
+  try{
+  if(!SND.ctx)return;
+  const c=SND.ctx,t=c.currentTime;
+  let cov=false;try{cov=wxCovered(P.x,P.y+EYE,P.z)}catch(e){}
+  const rg=WX.rain*(cov?.18:.5),wg=(WX.storm*.45+WX.snow*.14+WX.rain*.1)*(cov?.4:1)*(.75+.25*Math.sin(t*.7));
+  SND.rain.g.gain.setTargetAtTime(rg,t,.4);SND.rain.f.frequency.setTargetAtTime(cov?1400:3200,t,.3);
+  SND.wind.g.gain.setTargetAtTime(wg,t,.6);SND.wind.f.frequency.setTargetAtTime(330+260*(.5+.5*Math.sin(t*.45)),t,.5);
+  SND.amb-=dt;
+  if(SND.amb<=0&&!cov&&WX.rain<.15&&WX.storm<.1&&P.y>SEA-2){
+    SND.amb=5+Math.random()*9;
+    if(dayF>.6){const b=2600+Math.random()*900,n=2+(Math.random()*4|0);for(let i=0;i<n;i++)sTone(b+i*120,b+250*(i%2?-1:1),.07,'sine',.07,i*.1)}
+    else if(dayF<.3){for(let i=0;i<5;i++)sTone(4300,4300,.04,'square',.018,i*.07)}
+  }else if(SND.amb<=0)SND.amb=4;
+  }catch(e){}
+}
+function setSound(on){SND.on=on;if(SND.master)SND.master.gain.value=on?1:0}
 
 // ===== MÉTÉO =====
 const WX={type:'clair',cov:0,rain:0,snow:0,storm:0,auto:true,timer:40,flash:0,nextFlash:5};
@@ -2279,16 +2364,6 @@ for(let i=0;i<46;i++){
   clouds.push(g);cloudGrp.add(g);
 }
 const CLC=new THREE.Color(0xffffff),CLD=new THREE.Color(0x5b6068);
-let thunderCtx=null;
-function thunder(){
-  try{
-    thunderCtx=thunderCtx||new (window.AudioContext||window.webkitAudioContext)();
-    const c=thunderCtx,len=c.sampleRate*2.2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);
-    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
-    const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=260;
-    const g=c.createGain();g.gain.value=.8;s.connect(f);f.connect(g);g.connect(c.destination);s.start();
-  }catch(e){}
-}
 function setWeather(t,auto){
   if(!WXT[t])return false;
   WX.type=t;WX.auto=!!auto;WX.timer=60+Math.random()*90;
@@ -2375,7 +2450,7 @@ function frame(now){
   if(frameN%120===0)unloadFar();
   tod+=dt/180;
   const f=Math.max(0,Math.min(1,.5+.75*Math.sin(tod*Math.PI*2)));
-  weatherTick((active&&!invOpen)?dt:dt,f);
+  weatherTick((active&&!invOpen)?dt:dt,f);soundTick(dt,f);
   const dkW=Math.max(WX.rain*.4,WX.snow*.22,WX.storm*.25,WX.cov*.12);
   const light=Math.min(1,(.28+.72*f)*(1-dkW)+WX.flash*.5);
   matA.color.setScalar(light);matW.color.setScalar(light);signLight(light);uDay.value=Math.max(.05,light);
@@ -2390,7 +2465,7 @@ function frame(now){
   flushDirty();
   camera.position.set(P.x,P.y+EYE,P.z);
   camera.rotation.set(P.pitch,P.yaw,0);
-  camera.updateMatrixWorld();
+  camera.updateMatrixWorld();placeTowers();
   const h=(active&&!invOpen)?raycast():null;
   if(h){hl.visible=true;hl.position.set(h.x+.5,h.y+.5,h.z+.5)}else hl.visible=false;
   updateSignBtn(h);
@@ -2416,8 +2491,8 @@ function buildTowers(){
   ((cur&&cur.towers)||[]).forEach(t=>{
     const hgt=t.y1-t.y0+1;
     [[1.02,.75,0xfff3b0],[2.6,.16,0xffd860]].forEach(o=>{
-      const mm=new THREE.Mesh(new THREE.BoxGeometry(o[0],hgt+2,o[0]),new THREE.MeshBasicMaterial({color:o[2],transparent:true,opacity:o[1],depthTest:false,depthWrite:false,fog:false}));
-      mm.position.set(t.x+.5,t.y0+hgt/2,t.z+.5);mm.renderOrder=60;mm.frustumCulled=false;scene.add(mm);towM.push(mm);
+      const mm=new THREE.Mesh(new THREE.BoxGeometry(o[0],hgt+2,o[0]),new THREE.MeshBasicMaterial({color:o[2],transparent:true,opacity:o[1],depthTest:true,depthWrite:false,fog:false}));
+      mm.userData={t,o0:o[0],hgt};mm.frustumCulled=false;scene.add(mm);towM.push(mm);
     });
   });
 }
@@ -2438,6 +2513,16 @@ function deleteTowers(){
   say(n?n+' tour(s) supprimée(s).':'Aucune tour à supprimer.','#ffd86b');
 }
 const _tv=new THREE.Vector3();
+function placeTowers(){
+  const FAR=620;
+  for(const mm of towM){
+    const u=mm.userData,t=u.t,cx=t.x+.5,cy=t.y0+u.hgt/2,cz=t.z+.5;
+    const dx=cx-camera.position.x,dy=cy-camera.position.y,dz=cz-camera.position.z,dist=Math.hypot(dx,dy,dz);
+    const k=dist>FAR?FAR/dist:1,wd=Math.max(1,Math.hypot(dx,dz)*.006);
+    mm.position.set(camera.position.x+dx*k,camera.position.y+dy*k,camera.position.z+dz*k);
+    mm.scale.set(wd*k,k,wd*k);
+  }
+}
 function drawTowers(){
   const ts=(cur&&cur.towers)||[];
   try{
@@ -2455,14 +2540,6 @@ function drawTowers(){
       const dist=Math.round(Math.hypot(t.x+.5-P.x,t.z+.5-P.z));
       const lab='Tour '+(i+1)+' · '+(dist>=1000?(dist/1000).toFixed(1)+' km':dist+' m');
       const a=pts[0],b=pts[2],mid=pts[1];
-      if(a.front&&b.front){
-        g.save();g.lineCap='round';
-        g.strokeStyle='rgba(255,220,110,.35)';g.lineWidth=9;g.beginPath();g.moveTo(a.sx,a.sy);g.lineTo(b.sx,b.sy);g.stroke();
-        g.strokeStyle='rgba(255,250,215,.95)';g.lineWidth=3;g.beginPath();g.moveTo(a.sx,a.sy);g.lineTo(b.sx,b.sy);g.stroke();
-        g.restore();
-        const lx=Math.max(70,Math.min(w-70,b.sx)),ly=Math.max(22,Math.min(h-22,b.sy-12));
-        g.font='bold 14px sans-serif';g.textAlign='center';g.lineWidth=4;g.strokeStyle='rgba(0,0,0,.8)';g.strokeText(lab,lx,ly);g.fillStyle='#ffe9a0';g.fillText(lab,lx,ly);
-      }
       if(!(a.front&&b.front&&Math.abs(mid.sx-w/2)<w/2&&mid.front)||mid.sx<0||mid.sx>w){
         let dx=mid.cx,dy=-mid.cy;if(!mid.front){dx=-dx;dy=-dy}
         const ang=Math.atan2(dy,dx),mg=46,ex=w/2+Math.cos(ang)*(w/2-mg)*1,ey=h/2+Math.sin(ang)*(h/2-mg)*1;
@@ -3137,6 +3214,8 @@ function updateMobs(dt,light){
     m.g.visible=vis;
     m.g.position.set(m.x,m.y,m.z);
     if(!vis||dt<=0)continue;
+    m.sT=(m.sT===undefined?Math.random()*10:m.sT)-dt;
+    if(m.sT<=0){m.sT=8+Math.random()*14;const dd=Math.hypot(m.x-P.x,m.z-P.z);if(dd<26)animalSound(m.sp,dd)}
     if(m.sp.aqua)updateAqua(m,dt);else updateLand(m,dt);
   }
 }
@@ -3586,6 +3665,7 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
   document.getElementById('nMetros').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCmd();if(e.key==='Enter'){e.preventDefault();document.getElementById('bMetros').click()}});
   document.getElementById('nMetros').addEventListener('keyup',e=>e.stopPropagation());
   document.querySelectorAll('.bWx').forEach(b=>b.addEventListener('click',()=>go('/meteo '+b.dataset.w)));
+  document.getElementById('bSon').addEventListener('click',()=>go('/son'));
   document.getElementById('bTour').addEventListener('click',()=>go('/creer_tour'));
   document.getElementById('bSupTour').addEventListener('click',()=>go('/supprimer_tours'));
   document.getElementById('bSupVoie').addEventListener('click',()=>go('/supprimer_voie'));
@@ -3738,6 +3818,7 @@ function runCommand(line){
   if(cmd==='supprimer_voie'||cmd==='supprimer_la_voie'){deleteTrack();return}
   if((_m=/^prolonger_?voie_?(\d+)?$/.exec(cmd))){extendTrack(Math.min(20000,parseInt(_m[1]||args[0],10)||4000));return}
   if((_m=/^arrets?_?(?:metro_?)?(\d+)$/.exec(cmd))||(cmd==='arrets'&&args[0])){stopsEvery(Math.max(10,parseInt(_m?_m[1]:args[0],10)||700));return}
+  if(cmd==='son'||cmd==='sons'){const a=norm(args[0]||'');if(a==='off'||a==='non'||a==='muet'||(a===''&&SND.on)){setSound(false);say('Son coupé. /son on pour le remettre.','#a8e6ff')}else{sndInit();setSound(true);say('Son activé.','#a8e6ff')}return}
   if(cmd==='meteo'||cmd==='temps'){
     const a=norm(args[0]||'');const map={clair:'clair',beau:'clair',soleil:'clair',grandbeau:'clair',nuageux:'nuageux',nuage:'nuageux',pluie:'pluie',pluvieux:'pluie',neige:'neige',orage:'orage',tempete:'orage'};
     if(a==='auto'||a===''){setWeather(WX.type,true);say('Météo automatique : '+WXN[WX.type]+' (elle changera toute seule). /meteo clair|nuageux|pluie|neige|orage|auto','#a8e6ff');return}
@@ -3745,7 +3826,7 @@ function runCommand(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
