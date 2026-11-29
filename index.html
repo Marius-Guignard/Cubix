@@ -2299,6 +2299,20 @@ function pickWeather(){
   const r=Math.random(),o=r<.34?'clair':r<.56?'nuageux':r<.78?'pluie':r<.9?'neige':'orage';
   setWeather(o,true);
 }
+const WXD=2*WXR+1,wxRoof=new Int16Array(WXD*WXD);let wxRT=0,wxOx=0,wxOz=0;
+function wxRefresh(){
+  wxOx=Math.floor(P.x)-WXR;wxOz=Math.floor(P.z)-WXR;
+  const top=Math.min(H-1,Math.floor(P.y)+60),bot=Math.max(0,Math.floor(P.y)-12);
+  for(let i=0;i<WXD;i++)for(let k=0;k<WXD;k++){
+    let r=-1;for(let y=top;y>=bot;y--){const b=get(wxOx+i,y,wxOz+k);if(b!==0&&!PASSB[b]){r=y;break}}
+    wxRoof[i*WXD+k]=r;
+  }
+}
+function wxCovered(wx,wy,wz){
+  const i=Math.floor(wx)-wxOx,k=Math.floor(wz)-wxOz;
+  if(i<0||k<0||i>=WXD||k>=WXD)return false;
+  return wy<wxRoof[i*WXD+k]+1.2;
+}
 function weatherTick(dt,dayF){
   if(WX.auto){WX.timer-=dt;if(WX.timer<=0)pickWeather()}
   const T=WXT[WX.type],k=Math.min(1,dt*.35);
@@ -2325,10 +2339,12 @@ function weatherTick(dt,dayF){
   const rv=WX.rain>.05,sv=WX.snow>.05;
   rainM.visible=rv;snowM.visible=sv;rainM.material.opacity=.15+.45*WX.rain;snowM.material.opacity=.3+.6*WX.snow;
   wxGrp.position.set(P.x,P.y+EYE,P.z);
+  wxRT-=dt;if((rv||sv)&&wxRT<=0){wxRT=.25;wxRefresh()}
   if(rv){
     const a=rainG.attributes.position.array,sp=26*(1+WX.storm*.5)*dt;
     for(let i=0;i<WRN;i++){
       const j=i*6;a[j+1]-=sp;a[j+4]-=sp;
+      if(a[j+1]>=-6&&wxCovered(P.x+a[j],P.y+EYE+a[j+4],P.z+a[j+2])){a[j+1]=-1e4;a[j+4]=-1e4;continue}
       if(a[j+1]<-6){const x=(Math.random()-.5)*2*WXR,y=WXH-6,z=(Math.random()-.5)*2*WXR;a[j]=x;a[j+1]=y;a[j+2]=z;a[j+3]=x-.04;a[j+4]=y-.7;a[j+5]=z-.02}
     }
     rainG.attributes.position.needsUpdate=true;
@@ -2337,6 +2353,7 @@ function weatherTick(dt,dayF){
     const a=snowG.attributes.position.array,tt=performance.now()/1000;
     for(let i=0;i<WSN;i++){
       const j=i*3;a[j+1]-=2.2*dt;a[j]+=Math.sin(tt+i)*.5*dt;a[j+2]+=Math.cos(tt*.8+i*1.3)*.5*dt;
+      if(a[j+1]>=-6&&wxCovered(P.x+a[j],P.y+EYE+a[j+1],P.z+a[j+2])){a[j+1]=-1e4;continue}
       if(a[j+1]<-6){a[j]=(Math.random()-.5)*2*WXR;a[j+1]=WXH-6;a[j+2]=(Math.random()-.5)*2*WXR}
     }
     snowG.attributes.position.needsUpdate=true;
