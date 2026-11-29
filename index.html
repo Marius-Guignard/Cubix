@@ -86,7 +86,7 @@
   #chat div{background:rgba(0,0,0,.38);padding:1px 7px;margin-top:2px;border-radius:3px;transition:opacity .4s;opacity:0}
 </style>
 </head>
-<body>
+<body><div id="wxLbl" style="position:fixed;top:8px;right:10px;z-index:5;color:#fff;font:13px sans-serif;text-shadow:0 1px 3px #000;pointer-events:none">☀️ Grand beau</div>
 <canvas id="game" tabindex="0"></canvas>
 <div id="cross"></div>
 <div id="info"></div>
@@ -100,6 +100,13 @@
     <span class="grp">Vitesse max <input id="nVit" type="number" min="0" max="200" value="80"> km/h <button id="bLimit" type="button">Limiter (rail visé)</button></span>
     <button id="bUnArret" type="button">Poser un arrêt (visé)</button>
     <button id="bSupMetro" type="button">Supprimer les métros</button>
+    <span class="grp">Météo :
+      <button class="bWx" data-w="clair" type="button">☀️ Beau</button>
+      <button class="bWx" data-w="nuageux" type="button">☁️ Nuageux</button>
+      <button class="bWx" data-w="pluie" type="button">🌧️ Pluie</button>
+      <button class="bWx" data-w="neige" type="button">❄️ Neige</button>
+      <button class="bWx" data-w="orage" type="button">⛈️ Orage</button>
+      <button class="bWx" data-w="auto" type="button">Auto</button></span>
     <button id="bTour" type="button">Créer une tour (pierre lumineuse)</button>
     <button id="bSupTour" type="button">Supprimer les tours</button>
     <button id="bSupVoie" type="button">Supprimer la voie</button>
@@ -129,10 +136,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-(function(){
-'use strict';
-const H=320,CS=16,SEA=22;
-const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
+(function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
 {const A=n=>({t:n,b:n,s:n});
@@ -1167,7 +1171,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 const scene=new THREE.Scene();
 const SKY_DAY=new THREE.Color(0x87ceeb),SKY_NIGHT=new THREE.Color(0x070b1e);
 scene.background=SKY_DAY.clone();
-scene.fog=new THREE.Fog(0x87ceeb,40,90);
+scene.fog=new THREE.Fog(0x87ceeb,40,90);let fogN=40,fogF=90;
 const camera=new THREE.PerspectiveCamera(72,1,.05,700);
 camera.rotation.order='YXZ';
 const uDay={value:1};
@@ -1316,7 +1320,7 @@ function makeRing(r){
 }
 function setRD(n){
   RD=Math.max(3,Math.min(14,n));ring=makeRing(RD+1);
-  scene.fog.near=RD*CS*.4;scene.fog.far=RD*CS-4;
+  fogN=RD*CS*.4;fogF=RD*CS-4;scene.fog.near=fogN;scene.fog.far=fogF;
 }
 setRD(RD);
 function updateChunks(budget,rd){
@@ -2248,6 +2252,97 @@ function update(dt){
   if(P.y<-20)spawn();
   if(damage&&hp<20){hpT+=dt;if(hpT>5){hpT=0;hp++;drawHP()}}
 }
+
+// ===== MÉTÉO =====
+const WX={type:'clair',cov:0,rain:0,snow:0,storm:0,auto:true,timer:40,flash:0,nextFlash:5};
+const WXN={clair:'☀️ Grand beau',nuageux:'☁️ Nuageux',pluie:'🌧️ Pluie',neige:'❄️ Neige',orage:'⛈️ Orage'};
+const WXT={clair:[0,0,0,0],nuageux:[.75,0,0,0],pluie:[1,1,0,0],neige:[.9,0,1,0],orage:[1,1,0,1]};
+const wxGrp=new THREE.Group();scene.add(wxGrp);
+const WRN=1400,WSN=1200,WXR=22,WXH=22;
+const rainG=new THREE.BufferGeometry();const rp=new Float32Array(WRN*6);
+for(let i=0;i<WRN;i++){const x=(Math.random()-.5)*2*WXR,y=Math.random()*WXH-4,z=(Math.random()-.5)*2*WXR;rp.set([x,y,z,x-.04,y-.7,z-.02],i*6)}
+rainG.setAttribute('position',new THREE.BufferAttribute(rp,3));
+const rainM=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0xaec6e6,transparent:true,opacity:.55,fog:false,depthWrite:false}));
+rainM.frustumCulled=false;rainM.visible=false;wxGrp.add(rainM);
+const snowG=new THREE.BufferGeometry();const sp=new Float32Array(WSN*3);
+for(let i=0;i<WSN;i++)sp.set([(Math.random()-.5)*2*WXR,Math.random()*WXH-4,(Math.random()-.5)*2*WXR],i*3);
+snowG.setAttribute('position',new THREE.BufferAttribute(sp,3));
+const snowM=new THREE.Points(snowG,new THREE.PointsMaterial({color:0xffffff,size:.16,transparent:true,opacity:.9,fog:false,depthWrite:false}));
+snowM.frustumCulled=false;snowM.visible=false;wxGrp.add(snowM);
+const cloudMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9,fog:false,depthWrite:false});
+const cloudGrp=new THREE.Group();scene.add(cloudGrp);
+const clouds=[];
+for(let i=0;i<46;i++){
+  const g=new THREE.Group();const n=3+(Math.random()*4|0);
+  for(let k=0;k<n;k++){const m=new THREE.Mesh(new THREE.BoxGeometry(14+Math.random()*16,3+Math.random()*2,10+Math.random()*12),cloudMat);m.position.set((Math.random()-.5)*26,(Math.random()-.5)*2,(Math.random()-.5)*20);g.add(m)}
+  g.userData={x:(Math.random()-.5)*600,z:(Math.random()-.5)*600,th:Math.random()};
+  clouds.push(g);cloudGrp.add(g);
+}
+const CLC=new THREE.Color(0xffffff),CLD=new THREE.Color(0x5b6068);
+let thunderCtx=null;
+function thunder(){
+  try{
+    thunderCtx=thunderCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const c=thunderCtx,len=c.sampleRate*2.2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
+    const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=260;
+    const g=c.createGain();g.gain.value=.8;s.connect(f);f.connect(g);g.connect(c.destination);s.start();
+  }catch(e){}
+}
+function setWeather(t,auto){
+  if(!WXT[t])return false;
+  WX.type=t;WX.auto=!!auto;WX.timer=60+Math.random()*90;
+  const el=document.getElementById('wxLbl');if(el)el.textContent=WXN[t];
+  return true;
+}
+function pickWeather(){
+  const r=Math.random(),o=r<.34?'clair':r<.56?'nuageux':r<.78?'pluie':r<.9?'neige':'orage';
+  setWeather(o,true);
+}
+function weatherTick(dt,dayF){
+  if(WX.auto){WX.timer-=dt;if(WX.timer<=0)pickWeather()}
+  const T=WXT[WX.type],k=Math.min(1,dt*.35);
+  WX.cov+=(T[0]-WX.cov)*k;WX.rain+=(T[1]-WX.rain)*k;WX.snow+=(T[2]-WX.snow)*k;WX.storm+=(T[3]-WX.storm)*k;
+  // foudre
+  WX.flash=Math.max(0,WX.flash-dt*3.2);
+  if(WX.storm>.5){WX.nextFlash-=dt;if(WX.nextFlash<=0){WX.flash=1;WX.nextFlash=3+Math.random()*9;setTimeout(thunder,300+Math.random()*1200)}}
+  // nuages
+  const vis=Math.round(clouds.length*Math.min(1,WX.cov));
+  cloudMat.opacity=.35+.6*Math.min(1,WX.cov+.0);
+  const dk=Math.max(WX.rain,WX.snow*.5,WX.storm);
+  cloudMat.color.copy(CLC).lerp(CLD,dk*.85).multiplyScalar(.35+.65*dayF);
+  const px=P.x,pz=P.z;
+  for(let i=0;i<clouds.length;i++){
+    const g=clouds[i],u=g.userData;g.visible=i<vis||(i%3===0&&WX.type==='clair'&&false);
+    if(!g.visible)continue;
+    u.x+=dt*(2.2+WX.storm*3);
+    let dx=u.x-px,dz=u.z-pz;
+    if(dx>300)u.x-=600;else if(dx<-300)u.x+=600;
+    if(dz>300)u.z-=600;else if(dz<-300)u.z+=600;
+    g.position.set(u.x,H-70-u.th*6+ (WX.storm*-8),u.z);
+  }
+  // précipitations
+  const rv=WX.rain>.05,sv=WX.snow>.05;
+  rainM.visible=rv;snowM.visible=sv;rainM.material.opacity=.15+.45*WX.rain;snowM.material.opacity=.3+.6*WX.snow;
+  wxGrp.position.set(P.x,P.y+EYE,P.z);
+  if(rv){
+    const a=rainG.attributes.position.array,sp=26*(1+WX.storm*.5)*dt;
+    for(let i=0;i<WRN;i++){
+      const j=i*6;a[j+1]-=sp;a[j+4]-=sp;
+      if(a[j+1]<-6){const x=(Math.random()-.5)*2*WXR,y=WXH-6,z=(Math.random()-.5)*2*WXR;a[j]=x;a[j+1]=y;a[j+2]=z;a[j+3]=x-.04;a[j+4]=y-.7;a[j+5]=z-.02}
+    }
+    rainG.attributes.position.needsUpdate=true;
+  }
+  if(sv){
+    const a=snowG.attributes.position.array,tt=performance.now()/1000;
+    for(let i=0;i<WSN;i++){
+      const j=i*3;a[j+1]-=2.2*dt;a[j]+=Math.sin(tt+i)*.5*dt;a[j+2]+=Math.cos(tt*.8+i*1.3)*.5*dt;
+      if(a[j+1]<-6){a[j]=(Math.random()-.5)*2*WXR;a[j+1]=WXH-6;a[j+2]=(Math.random()-.5)*2*WXR}
+    }
+    snowG.attributes.position.needsUpdate=true;
+  }
+}
+const _gr=new THREE.Color(),_wh=new THREE.Color(0xffffff);
 function frame(now){
   requestAnimationFrame(frame);
   let dt=(now-last)/1000;last=now;if(dt>.05)dt=.05;
@@ -2263,13 +2358,18 @@ function frame(now){
   if(frameN%120===0)unloadFar();
   tod+=dt/180;
   const f=Math.max(0,Math.min(1,.5+.75*Math.sin(tod*Math.PI*2)));
-  const light=.28+.72*f;
+  weatherTick((active&&!invOpen)?dt:dt,f);
+  const dkW=Math.max(WX.rain*.4,WX.snow*.22,WX.storm*.25,WX.cov*.12);
+  const light=Math.min(1,(.28+.72*f)*(1-dkW)+WX.flash*.5);
   matA.color.setScalar(light);matW.color.setScalar(light);signLight(light);uDay.value=Math.max(.05,light);
   updateVillagers((active&&!invOpen)?dt:0,light,f);
   updateMobs((active&&!invOpen)?dt:0,light);
   updateTrains((active&&!invOpen)?dt:0);if(riding)ridePlayer();
   scene.background.copy(SKY_NIGHT).lerp(SKY_DAY,f);
+  {const g=Math.max(WX.rain,WX.snow*.8,WX.storm,WX.cov*.5);_gr.setRGB(.55*(.25+.75*f),.58*(.25+.75*f),.63*(.25+.75*f));scene.background.lerp(_gr,g*.85);
+   if(WX.flash>0)scene.background.lerp(_wh,WX.flash*.8)}
   scene.fog.color.copy(scene.background);
+  {const wf=Math.max(WX.rain*.55,WX.snow*.5,WX.storm*.6);scene.fog.near=fogN*(1-wf*.7);scene.fog.far=fogF*(1-wf*.45)}
   flushDirty();
   camera.position.set(P.x,P.y+EYE,P.z);
   camera.rotation.set(P.pitch,P.yaw,0);
@@ -3468,6 +3568,7 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
   document.getElementById('bMetros').addEventListener('click',()=>go('/metros_'+Math.max(10,parseInt(document.getElementById('nMetros').value,10)||800)));
   document.getElementById('nMetros').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCmd();if(e.key==='Enter'){e.preventDefault();document.getElementById('bMetros').click()}});
   document.getElementById('nMetros').addEventListener('keyup',e=>e.stopPropagation());
+  document.querySelectorAll('.bWx').forEach(b=>b.addEventListener('click',()=>go('/meteo '+b.dataset.w)));
   document.getElementById('bTour').addEventListener('click',()=>go('/creer_tour'));
   document.getElementById('bSupTour').addEventListener('click',()=>go('/supprimer_tours'));
   document.getElementById('bSupVoie').addEventListener('click',()=>go('/supprimer_voie'));
@@ -3620,9 +3721,14 @@ function runCommand(line){
   if(cmd==='supprimer_voie'||cmd==='supprimer_la_voie'){deleteTrack();return}
   if((_m=/^prolonger_?voie_?(\d+)?$/.exec(cmd))){extendTrack(Math.min(20000,parseInt(_m[1]||args[0],10)||4000));return}
   if((_m=/^arrets?_?(?:metro_?)?(\d+)$/.exec(cmd))||(cmd==='arrets'&&args[0])){stopsEvery(Math.max(10,parseInt(_m?_m[1]:args[0],10)||700));return}
+  if(cmd==='meteo'||cmd==='temps'){
+    const a=norm(args[0]||'');const map={clair:'clair',beau:'clair',soleil:'clair',grandbeau:'clair',nuageux:'nuageux',nuage:'nuageux',pluie:'pluie',pluvieux:'pluie',neige:'neige',orage:'orage',tempete:'orage'};
+    if(a==='auto'||a===''){setWeather(WX.type,true);say('Météo automatique : '+WXN[WX.type]+' (elle changera toute seule). /meteo clair|nuageux|pluie|neige|orage|auto','#a8e6ff');return}
+    const t=map[a];if(!t){say('Météo : clair, nuageux, pluie, neige, orage ou auto.','#ff8a8a');return}
+    setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
@@ -3922,6 +4028,7 @@ renderMenu();
 applyHud();
 requestAnimationFrame(frame);
 })();
+
 </script>
 </body>
 </html>
