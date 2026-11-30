@@ -1217,7 +1217,7 @@ function disposeMesh(ch){
   if(ch.c){world.remove(ch.c);ch.c.geometry.dispose();ch.c=null}
   ch.meshed=false;
 }
-const GR=12;
+const GR=14;
 function chunkEmitters(ch){
   if(ch.em)return ch.em;
   const e=[],d=ch.d,top=Math.min(H-1,ch.maxY);
@@ -1243,7 +1243,8 @@ function glowAt(EM,x,y,z,own){
   for(let i=0;i<EM.length;i++){
     const e=EM[i],dx=e[0]-x,dy=e[1]-y,dz=e[2]-z,d2=dx*dx+dy*dy+dz*dz;
     if(d2>=GR*GR)continue;
-    const v=e[3]*Math.pow(1-Math.sqrt(d2)/GR,1.3);
+    const d=Math.sqrt(d2);
+    const v=e[3]>=.95?(d<=10?e[3]:e[3]*Math.pow(1-(d-10)/(GR-10),1.5)):(d>=12?0:e[3]*Math.pow(1-d/12,1.3));
     if(v>g)g=v;
   }
   return g;
@@ -2861,11 +2862,23 @@ function bg(w,h,d){const k=w.toFixed(3)+','+h.toFixed(3)+','+d.toFixed(3);let g=
 function mm(c){
   const r=[Math.round(c[0]),Math.round(c[1]),Math.round(c[2])],k=r.join(',');
   let o=mobMat.get(k);
-  if(!o){const b=new THREE.Color(r[0]/255,r[1]/255,r[2]/255);o={m:new THREE.MeshBasicMaterial({color:b.clone()}),b};mobMat.set(k,o)}
+  if(!o){const b=new THREE.Color(r[0]/255,r[1]/255,r[2]/255);o={m:new THREE.MeshBasicMaterial({color:b.clone()}),b};o.alt=new THREE.MeshBasicMaterial({color:b.clone().multiplyScalar(.97)});o.m.userData.alt=o.alt;o.alt.userData.alt=o.m;o.alt.userData.isAlt=true;mobMat.set(k,o)}
   return o.m;
 }
 function bx(parent,w,h,d,x,y,z,c){const m=new THREE.Mesh(bg(w,h,d),mm(c));m.position.set(x,y,z);parent.add(m);return m}
 function pivot(parent,x,y,z){const g=new THREE.Group();g.position.set(x,y,z);parent.add(g);return g}
+function lampNear(x,y,z,r){
+  const cx=Math.floor(x)>>4,cz=Math.floor(z)>>4;
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+    const ch=chunkMap.get(ckey(cx+a,cz+b));if(!ch)continue;
+    for(const e of chunkEmitters(ch)){if(e[3]<.95)continue;const dx=e[0]+.5-x,dy=e[1]+.5-y,dz=e[2]+.5-z;if(dx*dx+dy*dy+dz*dz<=r*r)return true}
+  }
+  return false;
+}
+function setMobLit(m,lit){
+  m.lit=lit;
+  m.g.traverse(o=>{const mt=o.material;if(mt&&mt.userData&&mt.userData.alt){const isAlt=!!mt.userData.isAlt;if(lit!==isAlt)o.material=mt.userData.alt}});
+}
 function tintMobs(light){mobMat.forEach(o=>o.m.color.copy(o.b).multiplyScalar(light))}
 const prand=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
 const EYE_C=[20,20,20];
@@ -3436,6 +3449,7 @@ function updateMobs(dt,light){
     m.g.visible=vis;
     m.g.position.set(m.x,m.y,m.z);
     if(!vis||dt<=0)continue;
+    m.lT=(m.lT||0)-dt;if(m.lT<=0){m.lT=.5+Math.random()*.3;const lt=light<.9&&lampNear(m.x,m.y+.5,m.z,10);if(lt!==!!m.lit)setMobLit(m,lt)}
     m.sT=(m.sT===undefined?Math.random()*10:m.sT)-dt;
     if(m.sT<=0){m.sT=8+Math.random()*14;const dd=Math.hypot(m.x-P.x,m.z-P.z);if(dd<26)animalSound(m.sp,dd)}
     if(m.age!=null){m.age+=dt;growScale(m);if(m.age>=MGROW){if(m.sp.n==='Poussin')conv.push(m);else{m.age=null;growScale(m);needSave=true}}}
