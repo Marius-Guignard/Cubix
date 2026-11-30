@@ -1816,7 +1816,7 @@ const CTL=[
   ['Souris','Regarder (haut/bas)'],['Clic gauche','Casser un bloc'],['Clic droit','Poser un bloc'],['Clic molette','Copier le bloc visé (créatif)'],
   ['Espace','Sauter / nager / monter en vol'],['Maj','Se baisser / descendre en vol'],['E','Courir'],
   ['K (ou double Espace)','Mode vol (créatif)'],['J','Mode rapide (créatif)'],['H','Traverser les murs en vol (créatif)'],
-  ['I','Inventaire'],['1–9 ou molette','Choisir un emplacement'],['T ou /','Invite de commande (/aide)'],['Clic maintenu','Casser / poser en continu'],['Clic gauche sur une porte','Ouvrir / fermer (Maj + clic = casser)'],['B / N','Outil précédent / suivant dans la barre'],['Clic gauche sur un animal','Le retirer (créatif)'],['Clic droit sur villageois','Lui parler'],['Page haut / bas','Distance de vue'],['F1','Cacher l\'interface'],['Échap','Pause']
+  ['I','Inventaire'],['M','Couper / remettre les bruits des animaux'],['1–9 ou molette','Choisir un emplacement'],['T ou /','Invite de commande (/aide)'],['Clic maintenu','Casser / poser en continu'],['Clic gauche sur une porte','Ouvrir / fermer (Maj + clic = casser)'],['B / N','Outil précédent / suivant dans la barre'],['Clic gauche sur un animal','Le retirer (créatif)'],['Clic droit sur villageois','Lui parler'],['Page haut / bas','Distance de vue'],['F1','Cacher l\'interface'],['Échap','Pause']
 ];
 function ctlTable(){
   const t=document.createElement('table');t.className='ctl';
@@ -1834,6 +1834,7 @@ window.addEventListener('keydown',e=>{sndInit();
   if(e.code==='Escape'){if(cmdOpen)closeCmd();else if(invOpen)closeInv();else if(active)pause();return}
   if(!active)return;
   if(e.code==='KeyI'){if(!e.repeat){invOpen?closeInv():openInv()}return}
+  if(e.code==='KeyM'&&!invOpen&&!cmdOpen){if(!e.repeat)toggleAnimalSound();return}
   if(invOpen)return;
   if(e.code==='KeyT'){e.preventDefault();openCmd('');return}
   if(e.key==='/'){e.preventDefault();openCmd('/');return}
@@ -2283,7 +2284,8 @@ function update(dt){
 
 
 // ===== SON =====
-const SND={ctx:null,on:true,master:null,rev:null,rain:null,wind:null,rumb:null,step:0,amb:6,drop:0};
+let _na=false;try{_na=localStorage.getItem('cubix_noan')==='1'}catch(e){}
+const SND={noAn:_na,ctx:null,on:true,master:null,rev:null,rain:null,wind:null,rumb:null,step:0,amb:6,drop:0};
 function sndInit(){
   if(SND.ctx){if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}
   try{
@@ -2342,7 +2344,7 @@ function voice(o){
   }catch(e){}
 }
 function animalSound(sp,dist){
-  if(!SND.ctx||sp.aqua)return;
+  if(!SND.ctx||sp.aqua||SND.noAn)return;
   const V=Math.max(0,1-dist/26),v=V*V*.9+V*.1;if(v<.02)return;
   const n=(sp.n||'').toLowerCase(),R=Math.random;
   if(/vache|boeuf|taureau/.test(n)){
@@ -2452,6 +2454,10 @@ function soundTick(dt,dayF){
         else for(let g=0;g<3;g++)for(let i=0;i<4;i++)sTone(4300,4350,.03,'sine',.018,g*.4+i*.05)}
     }else if(SND.amb<=0)SND.amb=4;
   }catch(e){}
+}
+function toggleAnimalSound(){
+  SND.noAn=!SND.noAn;try{localStorage.setItem('cubix_noan',SND.noAn?'1':'0')}catch(e){}
+  say(SND.noAn?'🔇 Bruits des animaux coupés (M pour les remettre).':'🔊 Bruits des animaux activés (M pour les couper).','#a8e6ff');
 }
 function setSound(on){SND.on=on;if(SND.master)SND.master.gain.value=on?.9:0}
 
@@ -4189,6 +4195,7 @@ function runCommand(line){
   if(cmd==='supprimer_voie'||cmd==='supprimer_la_voie'){deleteTrack();return}
   if((_m=/^prolonger_?voie_?(\d+)?$/.exec(cmd))){extendTrack(Math.min(20000,parseInt(_m[1]||args[0],10)||4000));return}
   if((_m=/^arrets?_?(?:metro_?)?(\d+)$/.exec(cmd))||(cmd==='arrets'&&args[0])){stopsEvery(Math.max(10,parseInt(_m?_m[1]:args[0],10)||700));return}
+  if(cmd==='sons_animaux'||cmd==='bruit_animaux'||cmd==='bruits_animaux'){toggleAnimalSound();return}
   if(cmd==='son'||cmd==='sons'){const a=norm(args[0]||'');if(a==='off'||a==='non'||a==='muet'||(a===''&&SND.on)){setSound(false);say('Son coupé. /son on pour le remettre.','#a8e6ff')}else{sndInit();setSound(true);say('Son activé.','#a8e6ff')}return}
   if(cmd==='meteo'||cmd==='temps'){
     const a=norm(args[0]||'');const map={clair:'clair',beau:'clair',soleil:'clair',grandbeau:'clair',nuageux:'nuageux',nuage:'nuageux',pluie:'pluie',pluvieux:'pluie',neige:'neige',orage:'orage',tempete:'orage'};
