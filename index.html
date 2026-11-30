@@ -965,6 +965,22 @@ let SPKID=0;
   SPKID=reg('Décoration','Haut-parleur',cap,cap,side,false);
   MODELS[SPKID]=[[2,0,2,14,13,14,side],[2,13,2,14,16,14,cap]];
 }
+/* --- panneau de métro --- */
+let METSIGN=0;
+{
+  const pole=flat([120,124,134],8);
+  const face=newTile((x,y)=>{
+    const ed=Math.min(x,y,15-x,15-y);
+    if(ed<1)return[236,240,248];
+    const gx=x-3,gy=y-4;
+    const M=(gx===0||gx===9)&&gy>=0&&gy<=7||(gy>=0&&gy<=3&&(gx===gy+1||gx===8-gy));
+    if(M)return[255,255,255];
+    const v=rj(6);return[14+v,70+v,160+v];
+  });
+  const top=flat([20,60,130],6);
+  METSIGN=reg('Transport','Panneau de métro',top,top,face,false);
+  MODELS[METSIGN]=[[7,0,7,9,7,9,pole],[2,7,2,14,15,14,face]];
+}
 const SOIL=new Uint8Array(2048);[1,2,ID('Podzol'),ID('Mycélium'),ID('Terre grossière'),ID('Terre labourée'),ID('Argile')].forEach(i=>{if(i>0)SOIL[i]=1});
 const BAMBOOSOIL=new Uint8Array(2048);for(let i=0;i<2048;i++)BAMBOOSOIL[i]=SOIL[i];BAMBOOSOIL[4]=1;BAMBOOSOIL[13]=1;
 INV['Fleurs']=INV['Fleurs'];
@@ -1500,7 +1516,7 @@ function openSign(x,y,z,k,isNew){
 }
 function clearWorld(){
   clearTrains();
-  signM.forEach((mm,k)=>removeSignMesh(k));
+  signM.forEach((mm,k)=>removeSignMesh(k));msM.forEach((g,k)=>removeMetroSignMesh(k));
   chunkMap.forEach(ch=>disposeMesh(ch));chunkMap.clear();dirty.clear();
 }
 
@@ -2141,6 +2157,7 @@ function doAction(button,first){
       let id=get(h.x,h.y,h.z);
       if(SIGNK[id]!==undefined)removeSign(h.x,h.y,h.z);
       if(id===SPKID)spkRemove(h.x,h.y,h.z);
+      if(id===METSIGN)removeMetroSign(h.x,h.y,h.z);
       {const bo=BEDOTH[id];if(bo&&get(h.x+bo[0],h.y,h.z+bo[1])===bo[2])setBlock(h.x+bo[0],h.y,h.z+bo[1],0)}
       if(ITEMOF[id])id=ITEMOF[id];
       if(BASEOF[id]){const bs=BASEOF[id];id=bs;if(get(h.x,h.y-1,h.z)===bs)setBlock(h.x,h.y-1,h.z,0)}
@@ -2164,6 +2181,7 @@ function doAction(button,first){
     const tx=h.x+h.nx,ty=h.y+h.ny,tz=h.z+h.nz;
     const t=get(tx,ty,tz);
     if(ty>=0&&ty<H&&(t===0||ISW[t]||LV[t])&&!hitsPlayer(tx,ty,tz)){
+      if(id===METSIGN&&!stopNear(tx,ty,tz)){if(first)say('🚇 Le panneau de métro se pose à moins de 3 blocs d\'un arrêt de métro.','#ff8a8a');return}
       if(!creative){if(!(bag[id]>0))return;bag[id]--;refreshSlots()}
       if(TOPOF[id]){const t2=get(tx,ty+1,tz);if(ty+1<H&&(t2===0||ISW[t2])){setBlock(tx,ty,tz,id);setBlock(tx,ty+1,tz,TOPOF[id])}else if(!creative){bag[id]++;refreshSlots()}return}
       let pid=id;
@@ -2178,6 +2196,7 @@ function doAction(button,first){
       if(FURNV[id]){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);pid=FURNV[id][Math.abs(fx)>Math.abs(fz)?(fx>0?2:1):(fz>0?0:3)]}
       setBlock(tx,ty,tz,pid);sndPlace(pid);
       if(SIGNK[pid]!==undefined)openSign(tx,ty,tz,SIGNK[pid],true);
+      if(pid===METSIGN){const sk=stopNear(tx,ty,tz);if(sk)addMetroSign(tx,ty,tz,sk)}
       if(pid===SPKID)say('🔊 Clic droit sur le haut-parleur pour ouvrir son menu (musiques, MP3, volume).','#a8e6ff');
       if(pid===WATER)basinFill(tx,ty,tz);
     }
@@ -2660,6 +2679,116 @@ function openSpeaker(x,y,z){
   });
 }
 
+
+// ===== PANNEAUX DE MÉTRO =====
+const msM=new Map();let msT=0,railSetT=-99,railSet=null;
+function getRailSet(){
+  const now=performance.now()/1000;
+  if(railSet&&now-railSetT<4)return railSet;
+  const s=new Set();
+  if(cur&&cur.edits)for(const ck in cur.edits){
+    const o=cur.edits[ck],pp=ck.split(',').map(Number);
+    for(const li in o){if(RAILB[o[li]]===1){const n=+li;s.add((pp[0]*CS+n%CS)+','+Math.floor(n/(CS*CS))+','+(pp[1]*CS+Math.floor((n%(CS*CS))/CS)))}}
+  }
+  railSet=s;railSetT=now;return s;
+}
+function walkSet(S,x,y,z,d,max){
+  const path=[],seen=new Set([x+','+z]);let cx=x,cz=z,dx=d[0],dz=d[1];
+  const R=(a,b)=>S.has(a+','+y+','+b);
+  for(let i=0;i<max;i++){
+    let nx=cx+dx,nz=cz+dz;
+    if(!R(nx,nz)||seen.has(nx+','+nz)){
+      let ok=false;
+      for(const e of [[-dz,dx],[dz,-dx]]){if(R(cx+e[0],cz+e[1])&&!seen.has((cx+e[0])+','+(cz+e[1]))){dx=e[0];dz=e[1];nx=cx+dx;nz=cz+dz;ok=true;break}}
+      if(!ok)break;
+    }
+    cx=nx;cz=nz;seen.add(cx+','+cz);path.push([cx,cz]);
+  }
+  return path;
+}
+function stopNear(x,y,z){
+  if(!cur||!cur.metroStops)return null;let best=null,bd=1e9;
+  for(const k in cur.metroStops){const p=k.split(',').map(Number);const d=Math.hypot(p[0]-x,p[2]-z);if(d<=3.01&&Math.abs(p[1]-y)<=3&&d<bd){bd=d;best=k}}
+  return best;
+}
+function etaToStop(sk){
+  const p=sk.split(',').map(Number);let best=null;const S=getRailSet();
+  for(const t of trains){
+    if(t.cy!==p[1])continue;
+    const atS=t.cx===p[0]&&t.cz===p[2];
+    if(atS&&(t.stopped||t.wait>0))return{at:true};
+    const path=walkSet(S,t.cx,t.cy,t.cz,[t.dx,t.dz],8000),n=path.length;
+    let idx=-1;for(let i=0;i<n;i++)if(path[i][0]===p[0]&&path[i][1]===p[2]){idx=i;break}
+    if(atS&&idx<0&&n>3){const l=path[n-1];if(Math.abs(l[0]-t.cx)+Math.abs(l[1]-t.cz)===1)idx=n}
+    if(idx<0)continue;
+    let tm=t.wait>0?t.wait:0,lim=Math.min(t.zone||VMAX,VMAX),pdx=t.dx,pdz=t.dz,px=t.cx,pz=t.cz;
+    tm+=Math.max(0,lim-t.v)/TACC*.5;
+    for(let i=0;i<=Math.min(idx,n-1);i++){
+      const c=path[i];
+      const l=limitAt(c[0],t.cy,c[1]);if(l)lim=Math.min(VMAX,l/3.6);
+      const dx=c[0]-px,dz=c[1]-pz;let v=lim;if(dx!==pdx||dz!==pdz)v=Math.min(v,VCURVE);
+      tm+=(i===0?1-t.f:1)/Math.max(2.5,v);
+      px=c[0];pz=c[1];pdx=dx;pdz=dz;
+      if(i<idx&&isStop(c[0],t.cy,c[1]))tm+=7+lim/TDEC*.5+lim/TACC*.5;
+    }
+    if(idx===n)tm+=1/Math.max(2.5,lim);
+    tm+=lim/TDEC*.5;
+    if(best===null||tm<best)best=tm;
+  }
+  return best===null?null:{sec:best};
+}
+function msDraw(g,l1,l2,l3){
+  const u=g.userData,c=u.cv,x=c.getContext('2d');
+  x.fillStyle='#0a3d91';x.fillRect(0,0,256,128);
+  x.strokeStyle='#fff';x.lineWidth=5;x.strokeRect(5,5,246,118);
+  x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
+  x.font='bold 24px sans-serif';x.fillText(l1,128,26);
+  x.font='bold 46px sans-serif';x.fillText(l2,128,68);
+  x.font='18px sans-serif';x.fillStyle='#bcd6ff';x.fillText(l3,128,108);
+  u.tex.needsUpdate=true;
+}
+function makeMetroSignMesh(key){
+  removeMetroSignMesh(key);
+  const p=key.split(',').map(Number),g=new THREE.Group();
+  const cv=document.createElement('canvas');cv.width=256;cv.height=128;
+  const tex=new THREE.CanvasTexture(cv);
+  const mat=new THREE.MeshBasicMaterial({map:tex,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const geo=new THREE.PlaneGeometry(.74,.37);
+  [[0,0,.3755,0],[0,0,-.3755,Math.PI],[.3755,0,0,Math.PI/2],[-.3755,0,0,-Math.PI/2]].forEach(a=>{
+    const q=new THREE.Mesh(geo,mat);q.position.set(a[0],.6875,a[2]);q.rotation.y=a[3];g.add(q);
+  });
+  g.position.set(p[0]+.5,p[1],p[2]+.5);
+  g.userData={cv,tex,mat,last:''};
+  scene.add(g);msM.set(key,g);msDraw(g,'MÉTRO','…','Prochain métro');
+}
+function removeMetroSignMesh(key){const g=msM.get(key);if(g){scene.remove(g);try{g.userData.tex.dispose();g.userData.mat.dispose()}catch(e){}msM.delete(key)}}
+function buildMetroSigns(){msM.forEach((g,k)=>removeMetroSignMesh(k));if(cur&&cur.metroSigns)for(const k in cur.metroSigns)makeMetroSignMesh(k)}
+function addMetroSign(x,y,z,sk){
+  const k=x+','+y+','+z;if(!cur.metroSigns)cur.metroSigns={};
+  cur.metroSigns[k]={s:sk};needSave=true;makeMetroSignMesh(k);msT=0;
+}
+function removeMetroSign(x,y,z){const k=x+','+y+','+z;removeMetroSignMesh(k);if(cur&&cur.metroSigns&&cur.metroSigns[k]){delete cur.metroSigns[k];needSave=true}}
+function msTick(dt){
+  if(!cur||!cur.metroSigns)return;
+  msT-=dt;if(msT>0)return;msT=1;
+  const cache={};
+  for(const key in cur.metroSigns){
+    const g=msM.get(key);if(!g)continue;
+    const p=key.split(',').map(Number);
+    if(Math.hypot(p[0]+.5-P.x,p[2]+.5-P.z)>90)continue;
+    const sk=cur.metroSigns[key].s;let l2,l3='Prochain métro';
+    if(!(cur.metroStops&&cur.metroStops[sk])){l2='—';l3='Arrêt supprimé'}
+    else{
+      const r=(sk in cache)?cache[sk]:(cache[sk]=etaToStop(sk));
+      if(!r){l2='—';l3='Aucun métro'}
+      else if(r.at){l2='À quai';l3='Métro à l\'arrêt'}
+      else if(r.sec<45){l2='< 1 min'}
+      else l2=Math.ceil(r.sec/60)+' min';
+    }
+    const t=l2+'|'+l3;if(g.userData.last!==t){g.userData.last=t;msDraw(g,'MÉTRO',l2,l3)}
+  }
+}
+
 // ===== MÉTÉO =====
 const WX={type:'clair',cov:0,rain:0,snow:0,storm:0,auto:true,timer:40,flash:0,nextFlash:5};
 const WXN={clair:'☀️ Grand beau',nuageux:'☁️ Nuageux',pluie:'🌧️ Pluie',neige:'❄️ Neige',orage:'⛈️ Orage'};
@@ -2772,7 +2901,7 @@ function frame(now){
   if(frameN%120===0)unloadFar();
   tod+=dt/180;
   const f=Math.max(0,Math.min(1,.5+.75*Math.sin(tod*Math.PI*2)));
-  weatherTick((active&&!invOpen)?dt:dt,f);soundTick(dt,f);try{speakerTick(dt)}catch(e){}
+  weatherTick((active&&!invOpen)?dt:dt,f);soundTick(dt,f);try{speakerTick(dt)}catch(e){}try{msTick(dt)}catch(e){}
   const dkW=Math.max(WX.rain*.4,WX.snow*.22,WX.storm*.25,WX.cov*.12);
   const light=Math.min(1,(.28+.72*f)*(1-dkW)+WX.flash*.5);
   matA.color.setScalar(light);matW.color.setScalar(light);signLight(light);uDay.value=Math.max(.05,light);
@@ -4341,7 +4470,7 @@ function startGame(w){
   let g=0;while(collides(P.x,P.y,P.z)&&g++<100)P.y+=1;
   if(!cur.pos)P.y+=.01;
   refreshSlots();select(0);
-  clearVillagers();restoreVillagers();clearMobs();restoreMobs();buildSigns();clearTrains();restoreTrains();buildStops();buildTowers();
+  clearVillagers();restoreVillagers();clearMobs();restoreMobs();buildSigns();buildMetroSigns();clearTrains();restoreTrains();buildStops();buildTowers();
   mode='game';hud=true;applyHud();
   menuEl.style.display='none';
   last=performance.now();
