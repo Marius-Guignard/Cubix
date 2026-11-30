@@ -107,6 +107,7 @@
       <button class="bWx" data-w="neige" type="button">❄️ Neige</button>
       <button class="bWx" data-w="orage" type="button">⛈️ Orage</button>
       <button class="bWx" data-w="auto" type="button">Auto</button></span>
+    <button id="bMus" type="button">🎵 Musique on/off</button>
     <button id="bSon" type="button">🔊 Son on/off</button>
     <button id="bTour" type="button">Créer une tour (pierre lumineuse)</button>
     <button id="bSupTour" type="button">Supprimer les tours</button>
@@ -993,6 +994,7 @@ animal('Poisson-clown','🐠','fish',{L:.4,W:.14,H:.2,c:[240,120,20],belly:[245,
 animal('Poisson bleu','🐟','fish',{L:.45,W:.12,H:.22,c:[40,100,230],belly:[60,130,240],fc:[250,220,40],dorsal:true,tailLen:.14},{sp:1,aqua:true,pack:4});
 animal('Poisson jaune','🐡','fish',{L:.4,W:.12,H:.24,c:[250,215,50],belly:[255,235,110],fc:[240,190,30],dorsal:true,tailLen:.13},{sp:.9,aqua:true,pack:4});
 animal('Poisson perroquet','🐠','fish',{L:.5,W:.18,H:.26,c:[60,190,150],belly:[240,130,170],fc:[60,150,200],dorsal:true,tailLen:.15},{sp:.8,aqua:true,pack:3});
+animal('Coq','🐓','bird',{L:.55,W:.3,H:.4,lg:.24,c:[172,92,38],hc:[150,70,30],hd:.19,nk:.08,bk:[.07,.05,.07,[240,170,40]],lc:[235,175,50],wc:[120,60,30],comb:[220,30,30],wattle:[220,30,30],tail:[.1,.34,.22,[30,80,70]]},{sp:.9,pack:1});
 /* --- variétés de couleurs (robes) pour certains animaux --- */
 {
   const V=(n,a)=>{const s=SPECIES.find(q=>q.n===n);if(s)s.vars=a};
@@ -1703,7 +1705,7 @@ function saveNow(){
   cur.bag=bag;cur.hotbar=HOTBAR.slice();cur.spawn=spawnPt;
   cur.villagers=villagers.map(v=>[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2),v.ci,v.cx,v.cz,v.house?[v.house.x,v.house.z,v.house.s]:null,v.nm]);
   cur.trains=trains.map(t=>[t.cx,t.cy,t.cz,t.dx,t.dz]);
-  cur.mobs=mobs.map(m=>[m.sp.id,+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.face.toFixed(2),m.vi]);
+  cur.mobs=mobs.map(m=>[m.sp.id,+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.face.toFixed(2),m.vi,m.age!=null?Math.round(m.age):null]);
   saveWorlds();needSave=false;
 }
 
@@ -2402,6 +2404,7 @@ function birdSong(){
 }
 function soundTick(dt,dayF){
   if(!SND.ctx)return;
+  try{musicTick(dt,dayF)}catch(e){}
   try{
     const c=SND.ctx,t=c.currentTime;
     let cov=false;try{cov=wxCovered(P.x,P.y+EYE,P.z)}catch(e){}
@@ -2429,6 +2432,93 @@ function soundTick(dt,dayF){
   }catch(e){}
 }
 function setSound(on){SND.on=on;if(SND.master)SND.master.gain.value=on?.9:0}
+
+
+// ===== MUSIQUE D'AMBIANCE =====
+const MUS={on:true,next:0,padT:0,idx:2,key:'',keyT:0,k0:'plaine'};
+const SCL={maj:[0,2,4,5,7,9,11],dor:[0,2,3,5,7,9,10],aeo:[0,2,3,5,7,8,10],phr:[0,1,4,5,7,8,10],lyd:[0,2,4,6,7,9,11]};
+const MCFG={
+  plaine:{r:261.6,sc:'maj',w:'harp',iv:[.8,1.8],v:.1,rest:.25,pad:[0,3,4,0],pe:9},
+  foret:{r:220,sc:'dor',w:'flute',iv:[1.2,2.6],v:.11,rest:.3,pad:[0,5,3,4],pe:10},
+  toundra:{r:293.7,sc:'aeo',w:'bell',iv:[1.8,3.6],v:.09,rest:.35,pad:[0,5,2,4],pe:12},
+  ocean:{r:246.9,sc:'lyd',w:'harp',iv:[.5,1.1],v:.1,rest:.15,pad:[0,4,1,3],pe:9},
+  desert:{r:220,sc:'phr',w:'oud',iv:[.7,1.7],v:.1,rest:.3,pad:[0,0,1,0],pe:10},
+  montagne:{r:196,sc:'aeo',w:'horn',iv:[2.2,4.2],v:.1,rest:.2,pad:[0,4,5,3],pe:11},
+  vol:{r:329.6,sc:'lyd',w:'bell',iv:[.6,1.4],v:.09,rest:.1,pad:[0,2,4,1],pe:8},
+  sous:{r:110,sc:'aeo',w:'bell',iv:[3,6],v:.09,rest:.5,pad:[0,1,0,5],pe:13}
+};
+const WAVES={
+  pluck:{o:[['triangle',1,1],['sine',2,.3]],a:.008,d:.9,lp:2600},
+  harp:{o:[['sine',1,1],['triangle',2,.25],['sine',3,.1]],a:.005,d:1.9,lp:4200},
+  bell:{o:[['sine',1,1],['sine',2.76,.28],['sine',5.4,.1]],a:.004,d:3.2,lp:7000},
+  flute:{o:[['sine',1,1],['sine',2,.12]],a:.14,d:1.3,lp:3500,vib:[5,.007]},
+  oud:{o:[['sawtooth',1,.6],['triangle',2,.3]],a:.006,d:.85,lp:1500},
+  horn:{o:[['sawtooth',1,.7],['square',.5,.2]],a:.4,d:2.8,lp:520}
+};
+function mFreq(cfg,i){const s=SCL[cfg.sc],n=s.length;return cfg.r*Math.pow(2,(s[i%n]+12*Math.floor(i/n))/12)}
+function mNote(w,f,vol,wet){
+  const c=SND.ctx,W=WAVES[w]||WAVES.harp,t=c.currentTime+.04;
+  const out=c.createGain();out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(vol,t+W.a);out.gain.exponentialRampToValueAtTime(.0004,t+W.a+W.d);
+  const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=W.lp;lp.connect(out);
+  W.o.forEach(o=>{
+    const os=c.createOscillator(),g=c.createGain();os.type=o[0];os.frequency.value=f*o[1];g.gain.value=o[2];
+    if(W.vib){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=W.vib[0];lg.gain.value=f*o[1]*W.vib[1];l.connect(lg);lg.connect(os.frequency);l.start(t);l.stop(t+W.a+W.d+.2)}
+    os.connect(g);g.connect(lp);os.start(t);os.stop(t+W.a+W.d+.2);
+  });
+  out.connect(SND.master);
+  if(SND.rev){const wg=c.createGain();wg.gain.value=wet==null?.6:wet;out.connect(wg);wg.connect(SND.rev)}
+}
+function mPad(cfg,deg,vol){
+  const c=SND.ctx,t=c.currentTime+.05,dur=cfg.pe+4;
+  const out=c.createGain();out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(vol,t+3);out.gain.setValueAtTime(vol,t+dur-5);out.gain.linearRampToValueAtTime(0,t+dur);
+  const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=cfg.sc==='phr'?900:700;lp.connect(out);
+  [mFreq(cfg,deg)/2,mFreq(cfg,deg+2),mFreq(cfg,deg+4),mFreq(cfg,deg+4)*2].forEach((f,k)=>{
+    for(const dt of [-7,7]){const o=c.createOscillator();o.type=k===0?'sawtooth':'triangle';o.frequency.value=f;o.detune.value=dt;const g=c.createGain();g.gain.value=k===0?.8:.5;o.connect(g);g.connect(lp);o.start(t);o.stop(t+dur+.1)}
+  });
+  out.connect(SND.master);
+  if(SND.rev){const wg=c.createGain();wg.gain.value=.8;out.connect(wg);wg.connect(SND.rev)}
+}
+function musicKey(now){
+  if(now-MUS.keyT<1.5)return MUS.k0;
+  MUS.keyT=now;
+  const px=Math.floor(P.x),pz=Math.floor(P.z),ey=P.y+EYE;let k='plaine';
+  try{
+    const ci=colInfo(px,pz),gh=ci.h;
+    if(ISW[get(px,Math.floor(ey),pz)])k='ocean';
+    else if(gh-ey>6)k='sous';
+    else if((P.fly&&ey-gh>8)||ey-gh>24)k='vol';
+    else k=['ocean','ocean','plaine','foret','desert','toundra','montagne','montagne'][ci.bio]||'plaine';
+  }catch(e){}
+  MUS.k0=k;return k;
+}
+function musicTick(dt,dayF){
+  const c=SND.ctx;if(!c||!SND.on||!MUS.on)return;
+  const t=c.currentTime,key=musicKey(t);
+  const b=MCFG[key],cfg={r:b.r,sc:b.sc,w:b.w,iv:b.iv.slice(),v:b.v,rest:b.rest,pad:b.pad,pe:b.pe};
+  if(key!=='sous'){
+    if(WX.storm>.5){cfg.sc='aeo';cfg.r*=.5;cfg.w='horn';cfg.iv=[cfg.iv[0]*2.2,cfg.iv[1]*2.2];cfg.rest=.55;cfg.v*=1.1}
+    else if(WX.rain>.5){cfg.sc='aeo';cfg.w='harp';cfg.iv=[cfg.iv[0]*1.5,cfg.iv[1]*1.6];cfg.v*=.85}
+    else if(WX.snow>.5){cfg.w='bell';cfg.iv=[cfg.iv[0]*1.4,cfg.iv[1]*1.5];cfg.v*=.8}
+  }
+  if(dayF<.3){cfg.iv=[cfg.iv[0]*1.35,cfg.iv[1]*1.4];cfg.v*=.85}
+  const n=SCL[cfg.sc].length;
+  if(MUS.key!==key){MUS.key=key;MUS.idx=Math.min(MUS.idx,n+3)}
+  if(t>=MUS.next){
+    MUS.next=t+cfg.iv[0]+Math.random()*(cfg.iv[1]-cfg.iv[0]);
+    if(Math.random()>cfg.rest){
+      const R=Math.random(),st=R<.15?0:[-2,-1,-1,0,1,1,2][Math.floor(Math.random()*7)];
+      MUS.idx=Math.max(0,Math.min(n+3,MUS.idx+st));
+      if(R>.93)MUS.idx=Math.random()<.5?0:n;
+      let f=mFreq(cfg,MUS.idx);if(key==='sous')f/=2;
+      mNote(cfg.w,f,cfg.v*.45,cfg.w==='bell'?.8:.6);
+      if(key==='ocean'||key==='vol'||Math.random()<.18){const j=Math.max(0,Math.min(n+3,MUS.idx+2));setTimeout(()=>{try{mNote(cfg.w,mFreq(cfg,j),cfg.v*.3,.7)}catch(e){}},230+Math.random()*120)}
+    }
+  }
+  if(t>=MUS.padT){
+    MUS.padT=t+cfg.pe;MUS.pi=((MUS.pi||0)+1)%cfg.pad.length;
+    mPad(cfg,cfg.pad[MUS.pi],key==='sous'?.05:key==='montagne'||WX.storm>.5?.045:.032);
+  }
+}
 
 // ===== MÉTÉO =====
 const WX={type:'clair',cov:0,rain:0,snow:0,storm:0,auto:true,timer:40,flash:0,nextFlash:5};
@@ -3201,11 +3291,12 @@ function spawnMob(id,x,y,z,ang,vv,fix){
     for(let k=0;k<2&&!done&&boxCol(x,y,z,d.hw,d.ph);k++)y+=.5;
   }
   const m={sp,b,g:b.g,x,y,z,vy:0,ang:ang==null?Math.random()*6.283:ang,face:0,ph:Math.random()*6,t:Math.random()*2,state:'idle',ground:false,blk:0,flying:false,ty:y,hw:d.hw,ph2:d.ph,graze:false,hop:0,headX:0,vi};
-  m.face=m.ang;mobs.push(m);return m;
+  if(sp.n==='Poussin')m.age=0;
+  m.face=m.ang;mobs.push(m);if(m.age!=null)growScale(m);return m;
 }
 function removeMob(m){const i=mobs.indexOf(m);if(i>=0)mobs.splice(i,1);scene.remove(m.g)}
 function clearMobs(){mobs.forEach(m=>scene.remove(m.g));mobs.length=0}
-function restoreMobs(){((cur&&cur.mobs)||[]).forEach(a=>spawnMob(a[0]<300?a[0]+800:(a[0]<1000?a[0]+700:a[0]),a[1],a[2],a[3],a[4],a[5]))}
+function restoreMobs(){((cur&&cur.mobs)||[]).forEach(a=>{const mm=spawnMob(a[0]<300?a[0]+800:(a[0]<1000?a[0]+700:a[0]),a[1],a[2],a[3],a[4],a[5]);if(mm&&a[6]!=null){mm.age=a[6];growScale(mm)}})}
 const wAt=(x,y,z)=>ISW[get(Math.floor(x),Math.floor(y),Math.floor(z))]>0;
 const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=6.2832;while(d<-Math.PI)d+=6.2832;return d};
 function surfaceBelow(x,y,z){
@@ -3297,9 +3388,48 @@ function updateLand(m,dt){
   if(b.tail)b.tail.rotation.y=Math.sin(m.ph*.7)*.35;
   m.g.position.set(m.x,m.y,m.z);
 }
+const MGROW=300;
+function growScale(m){
+  if(m.age==null){m.g.scale.setScalar(1);return}
+  const k=Math.min(1,m.age/MGROW);
+  m.g.scale.setScalar(m.sp.n==='Poussin'?.75+.35*k:.4+.6*k);
+}
+const spId=n=>{const s=SPECIES.find(q=>q.n===n);return s?s.id:0};
+let breedT=0;
+function breedTick(){
+  if(mobs.length>160)return;
+  let babies=0;for(const m of mobs)if(m.age!=null)babies++;
+  if(babies>=40)return;
+  const birds=mobs.filter(m=>m.sp.k==='bird'&&!m.sp.aqua&&m.g.visible&&m.age==null);
+  const born=[];
+  const near=(a,b,r)=>Math.hypot(a.x-b.x,a.z-b.z)<r;
+  for(const h of birds){
+    h.cd=(h.cd||0)-25;if(h.cd>0)continue;
+    let ok=false;
+    if(h.sp.n==='Poule'){
+      const cock=birds.find(c=>c.sp.n==='Coq'&&near(c,h,14));
+      ok=!!cock&&birds.filter(q=>q.sp.n==='Poule'&&near(q,cock,14)).length>=3;
+    }else if(h.sp.n==='Coq')continue;
+    else ok=birds.filter(q=>q.sp.n===h.sp.n&&near(q,h,12)).length>=2;
+    if(!ok)continue;
+    h.cd=140+Math.random()*120;
+    if(Math.random()<.5){born.push(h)}
+  }
+  for(const h of born){
+    const n=1+Math.floor(Math.random()*3);
+    const cid=h.sp.n==='Poule'?spId('Poussin'):h.sp.id;
+    for(let i=0;i<n;i++){
+      const c=spawnMob(cid,h.x+(Math.random()-.5)*1.2,h.y+.05,h.z+(Math.random()-.5)*1.2,undefined,undefined,true);
+      if(c){c.age=0;growScale(c)}
+    }
+    needSave=true;
+    if(Math.hypot(h.x-P.x,h.z-P.z)<30){say('🐣 De petits '+(h.sp.n==='Poule'?'poussins':h.sp.n.toLowerCase()+'s')+' viennent de naître !','#ffe08a');animalSound(SPBYID[spId('Poussin')],6)}
+  }
+}
 function updateMobs(dt,light){
   tintMobs(light);
   const lim=(RD*CS)*(RD*CS);
+  const conv=[];
   for(const m of mobs){
     const ch=chunkMap.get(ckey(Math.floor(m.x)>>4,Math.floor(m.z)>>4));
     const vis=!!(ch&&ch.meshed);
@@ -3308,8 +3438,11 @@ function updateMobs(dt,light){
     if(!vis||dt<=0)continue;
     m.sT=(m.sT===undefined?Math.random()*10:m.sT)-dt;
     if(m.sT<=0){m.sT=8+Math.random()*14;const dd=Math.hypot(m.x-P.x,m.z-P.z);if(dd<26)animalSound(m.sp,dd)}
+    if(m.age!=null){m.age+=dt;growScale(m);if(m.age>=MGROW){if(m.sp.n==='Poussin')conv.push(m);else{m.age=null;growScale(m);needSave=true}}}
     if(m.sp.aqua)updateAqua(m,dt);else updateLand(m,dt);
   }
+  for(const m of conv){const hen=spawnMob(spId('Poule'),m.x,m.y,m.z,m.face);removeMob(m);needSave=true}
+  if(dt>0){breedT+=dt;if(breedT>25){breedT=0;breedTick()}}
 }
 function mobAt(h){
   const o=camera.position;camera.getWorldDirection(dirV);
@@ -3757,6 +3890,7 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
   document.getElementById('nMetros').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCmd();if(e.key==='Enter'){e.preventDefault();document.getElementById('bMetros').click()}});
   document.getElementById('nMetros').addEventListener('keyup',e=>e.stopPropagation());
   document.querySelectorAll('.bWx').forEach(b=>b.addEventListener('click',()=>go('/meteo '+b.dataset.w)));
+  document.getElementById('bMus').addEventListener('click',()=>go('/musique'));
   document.getElementById('bSon').addEventListener('click',()=>go('/son'));
   document.getElementById('bTour').addEventListener('click',()=>go('/creer_tour'));
   document.getElementById('bSupTour').addEventListener('click',()=>go('/supprimer_tours'));
@@ -3910,6 +4044,7 @@ function runCommand(line){
   if(cmd==='supprimer_voie'||cmd==='supprimer_la_voie'){deleteTrack();return}
   if((_m=/^prolonger_?voie_?(\d+)?$/.exec(cmd))){extendTrack(Math.min(20000,parseInt(_m[1]||args[0],10)||4000));return}
   if((_m=/^arrets?_?(?:metro_?)?(\d+)$/.exec(cmd))||(cmd==='arrets'&&args[0])){stopsEvery(Math.max(10,parseInt(_m?_m[1]:args[0],10)||700));return}
+  if(cmd==='musique'){const a=norm(args[0]||'');if(a==='off'||a==='non'||(a===''&&MUS.on)){MUS.on=false;say('Musique coupée. /musique on pour la remettre.','#a8e6ff')}else{sndInit();MUS.on=true;MUS.next=0;say('Musique activée : elle change selon le lieu et la météo.','#a8e6ff')}return}
   if(cmd==='son'||cmd==='sons'){const a=norm(args[0]||'');if(a==='off'||a==='non'||a==='muet'||(a===''&&SND.on)){setSound(false);say('Son coupé. /son on pour le remettre.','#a8e6ff')}else{sndInit();setSound(true);say('Son activé.','#a8e6ff')}return}
   if(cmd==='meteo'||cmd==='temps'){
     const a=norm(args[0]||'');const map={clair:'clair',beau:'clair',soleil:'clair',grandbeau:'clair',nuageux:'nuageux',nuage:'nuageux',pluie:'pluie',pluvieux:'pluie',neige:'neige',orage:'orage',tempete:'orage'};
@@ -3918,7 +4053,7 @@ function runCommand(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /son on|off · /musique on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
