@@ -107,6 +107,7 @@
       <button class="bWx" data-w="neige" type="button">❄️ Neige</button>
       <button class="bWx" data-w="orage" type="button">⛈️ Orage</button>
       <button class="bWx" data-w="auto" type="button">Auto</button></span>
+    <button id="bAnSon" type="button">🐄 Bruits animaux on/off</button>
     <button id="bSon" type="button">🔊 Son on/off</button>
     <button id="bTour" type="button">Créer une tour (pierre lumineuse)</button>
     <button id="bSupTour" type="button">Supprimer les tours</button>
@@ -1834,7 +1835,7 @@ window.addEventListener('keydown',e=>{sndInit();
   if(e.code==='Escape'){if(cmdOpen)closeCmd();else if(invOpen)closeInv();else if(active)pause();return}
   if(!active)return;
   if(e.code==='KeyI'){if(!e.repeat){invOpen?closeInv():openInv()}return}
-  if(e.code==='KeyM'&&!invOpen&&!cmdOpen){if(!e.repeat)toggleAnimalSound();return}
+  if(((e.key||'').toLowerCase()==='m'||e.code==='KeyM')&&!invOpen&&!cmdOpen){if(!e.repeat)toggleAnimalSound();return}
   if(invOpen)return;
   if(e.code==='KeyT'){e.preventDefault();openCmd('');return}
   if(e.key==='/'){e.preventDefault();openCmd('/');return}
@@ -4042,6 +4043,7 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
   document.getElementById('nMetros').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCmd();if(e.key==='Enter'){e.preventDefault();document.getElementById('bMetros').click()}});
   document.getElementById('nMetros').addEventListener('keyup',e=>e.stopPropagation());
   document.querySelectorAll('.bWx').forEach(b=>b.addEventListener('click',()=>go('/meteo '+b.dataset.w)));
+  document.getElementById('bAnSon').addEventListener('click',()=>go('/sons_animaux'));
   document.getElementById('bSon').addEventListener('click',()=>go('/son'));
   document.getElementById('bTour').addEventListener('click',()=>go('/creer_tour'));
   document.getElementById('bSupTour').addEventListener('click',()=>go('/supprimer_tours'));
