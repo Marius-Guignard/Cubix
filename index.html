@@ -107,6 +107,7 @@
       <button class="bWx" data-w="neige" type="button">❄️ Neige</button>
       <button class="bWx" data-w="orage" type="button">⛈️ Orage</button>
       <button class="bWx" data-w="auto" type="button">Auto</button></span>
+    <button id="bUndo" type="button">↩️ Annuler la dernière modification</button>
     <button id="bAnSon" type="button">🐄 Bruits animaux on/off</button>
     <button id="bSon" type="button">🔊 Son on/off</button>
     <button id="bTour" type="button">Créer une tour (pierre lumineuse)</button>
@@ -1052,6 +1053,7 @@ atlasTex.magFilter=THREE.NearestFilter;atlasTex.minFilter=THREE.NearestFilter;at
 
 /* ---------- Stockage ---------- */
 const mem={};
+const UNDO={st:[],cur:null,merge:false};
 function lsGet(k){let v=null;try{v=localStorage.getItem(k)}catch(_){}return v!==null?v:(mem[k]||null)}
 function lsSet(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(_){}}
 let worlds=[];try{worlds=JSON.parse(lsGet('cubix_worlds')||'[]')}catch(_){worlds=[]}
@@ -1406,7 +1408,7 @@ function setBlock(x,y,z,b,noSave){
   const cx=x>>4,cz=z>>4,ch=chunkMap.get(ckey(cx,cz));
   if(!ch)return;
   const li=(y*CS+(z&15))*CS+(x&15);
-  const old=ch.d[li];ch.d[li]=b;if(ch.od&&ch.od.delete(li)&&cur.doorsOpen)cur.doorsOpen[cx+','+cz]=Array.from(ch.od);if(y+1>ch.maxY)ch.maxY=y+1;
+  const old=ch.d[li];if(UNDO.cur&&!noSave&&old!==b)UNDO.cur.b.push(x,y,z,old,b);ch.d[li]=b;if(ch.od&&ch.od.delete(li)&&cur.doorsOpen)cur.doorsOpen[cx+','+cz]=Array.from(ch.od);if(y+1>ch.maxY)ch.maxY=y+1;
   if(EMIT[b]!==undefined||EMIT[old]!==undefined){ch.em=null;for(let a=-1;a<=1;a++)for(let c2=-1;c2<=1;c2++){const o=chunkMap.get(ckey(cx+a,cz+c2));if(o)dirty.add(o)}}
   if(GROW[b])plants.add(x+','+y+','+z);
   if(!noSave){const k=cx+','+cz;(cur.edits[k]||(cur.edits[k]={}))[li]=b;needSave=true}
@@ -1850,6 +1852,7 @@ window.addEventListener('keydown',e=>{sndInit();
   keys[e.code]=true;
   if(e.code==='Escape'){if(cmdOpen)closeCmd();else if(invOpen)closeInv();else if(active)pause();return}
   if(!active)return;
+  if((e.ctrlKey||e.metaKey)&&(e.key||'').toLowerCase()==='z'&&!invOpen&&!cmdOpen){e.preventDefault();if(!e.repeat)undoLast();return}
   if(e.code==='KeyI'){if(!e.repeat){invOpen?closeInv():openInv()}return}
   if(((e.key||'').toLowerCase()==='m'||e.code==='KeyM')&&!invOpen&&!cmdOpen){if(!e.repeat)toggleAnimalSound();return}
   if(invOpen)return;
@@ -2136,6 +2139,10 @@ function makeLimMesh(k,v){
 function buildStops(){stopM.forEach((g,k)=>scene.remove(g));stopM.clear();if(cur&&cur.metroStops)for(const k in cur.metroStops)makeStopMesh(k);limM.forEach((g,k)=>scene.remove(g));limM.clear();if(cur&&cur.metroLimits)for(const k in cur.metroLimits)makeLimMesh(k,cur.metroLimits[k])}
 function restoreTrains(){((cur&&cur.trains)||[]).forEach(a=>addTrain(a[0],a[1],a[2],a[3],a[4]))}
 function doAction(button,first){
+  const o=beginUndo('click');
+  try{return doAction0(button,first)}finally{if(o)endUndo()}
+}
+function doAction0(button,first){
   const h=raycast();
   if(riding){if(button===2&&first)tryDismount();return}
   if(first&&(button===0||button===2)){const tr=trainAtRay(h);if(tr){if(button===2)boardTrain(tr);else{removeTrain(tr);if(!creative){bag[METROID]=(bag[METROID]||0)+1;refreshSlots()}say('Métro retiré.')}return}}
@@ -2680,6 +2687,50 @@ function openSpeaker(x,y,z){
 }
 
 
+
+// ===== ANNULER LA DERNIÈRE MODIFICATION =====
+const UCOPY=['metroStops','metroLimits','towers','signs','metroSigns','spk'];
+function snapCur(){const o={};UCOPY.forEach(k=>{o[k]=cur&&cur[k]?JSON.stringify(cur[k]):null});o.tr=JSON.stringify(trains.map(t=>[t.cx,t.cy,t.cz,t.dx,t.dz]));return o}
+function beginUndo(kind){
+  if(!cur||UNDO.cur)return false;
+  const now=performance.now(),top=UNDO.st[UNDO.st.length-1];
+  if(kind==='click'&&top&&top.kind==='click'&&now-top.t<900){UNDO.cur=top;UNDO.merge=true;return true}
+  UNDO.cur={kind,b:[],m:[],rm:[],v:[],snap:snapCur(),t:now};UNDO.merge=false;return true;
+}
+function endUndo(){
+  const g=UNDO.cur;if(!g)return;UNDO.cur=null;g.t=performance.now();
+  if(UNDO.merge)return;
+  const changed=JSON.stringify(snapCur())!==JSON.stringify(g.snap);
+  if(!g.b.length&&!g.m.length&&!g.rm.length&&!g.v.length&&!changed)return;
+  UNDO.st.push(g);
+  let tot=0;UNDO.st.forEach(x=>tot+=x.b.length/5);
+  while(UNDO.st.length>1&&(UNDO.st.length>60||tot>1500000)){tot-=UNDO.st[0].b.length/5;UNDO.st.shift()}
+}
+function undoSet(x,y,z,v){
+  const cx=x>>4,cz=z>>4;
+  if(chunkMap.get(ckey(cx,cz))){setBlock(x,y,z,v);return}
+  if(y<0||y>=H)return;
+  const li=(y*CS+(z&15))*CS+(x&15),k=cx+','+cz;
+  (cur.edits[k]||(cur.edits[k]={}))[li]=v;needSave=true;
+}
+function undoLast(){
+  const g=UNDO.st.pop();
+  if(!g){say('↩️ Rien à annuler.','#ffd86b');return}
+  UNDO.cur=null;
+  const b=g.b;
+  for(let i=b.length-5;i>=0;i-=5)undoSet(b[i],b[i+1],b[i+2],b[i+3]);
+  g.m.forEach(mo=>{const i=mobs.indexOf(mo);if(i>=0){mobs.splice(i,1);scene.remove(mo.g)}});
+  g.v.forEach(v=>{const i=villagers.indexOf(v);if(i>=0){villagers.splice(i,1);scene.remove(v.g)}});
+  g.rm.forEach(a=>{const mo=spawnMob(a[0],a[1],a[2],a[3],a[4],a[5]);if(mo&&a[6]!=null){mo.age=a[6];growScale(mo)}});
+  const s=g.snap;
+  UCOPY.forEach(k=>{if(s[k]===null)delete cur[k];else cur[k]=JSON.parse(s[k])});
+  const trNow=JSON.stringify(trains.map(t=>[t.cx,t.cy,t.cz,t.dx,t.dz]));
+  if(trNow!==s.tr){clearTrains();cur.trains=JSON.parse(s.tr);restoreTrains()}
+  buildSigns();buildMetroSigns();buildStops();buildTowers();
+  needSave=true;
+  say('↩️ Dernière modification annulée'+(b.length?' ('+(b.length/5)+' blocs)':'')+'.','#a8e6ff');
+}
+
 // ===== PANNEAUX DE MÉTRO =====
 const msM=new Map();let msT=0,railSetT=-99,railSet=null;
 function getRailSet(){
@@ -3042,6 +3093,7 @@ function addVillager(x,y,z,ci,cx,cz,house,nm){
   hp(.44,.1,.44,0,.2,0,[rc[0]*.6,rc[1]*.6,rc[2]*.6]);
   scene.add(g);
   const v={g,mats,legL,legR,head,body,x,y,z,vy:0,ground:false,walk:false,ang:Math.random()*6.28,ph:Math.random()*6,blk:0,ci,cx,cz,house,nm:nm||0,path:[],idle:Math.random()*3};
+  if(UNDO.cur)UNDO.cur.v.push(v);
   villagers.push(v);return v;
 }
 function clearVillagers(){
@@ -3573,10 +3625,12 @@ function spawnMob(id,x,y,z,ang,vv,fix){
   }
   const m={sp,b,g:b.g,x,y,z,vy:0,ang:ang==null?Math.random()*6.283:ang,face:0,ph:Math.random()*6,t:Math.random()*2,state:'idle',ground:false,blk:0,flying:false,ty:y,hw:d.hw,ph2:d.ph,graze:false,hop:0,headX:0,vi};
   if(sp.n==='Poussin')m.age=0;
+  if(UNDO.cur)UNDO.cur.m.push(m);
   m.face=m.ang;mobs.push(m);if(m.age!=null)growScale(m);return m;
 }
-function removeMob(m){const i=mobs.indexOf(m);if(i>=0)mobs.splice(i,1);scene.remove(m.g)}
-function clearMobs(){mobs.forEach(m=>scene.remove(m.g));mobs.length=0}
+function undoRec(m){if(UNDO.cur&&m.sp)UNDO.cur.rm.push([m.sp.id,m.x,m.y,m.z,m.face,m.vi,m.age])}
+function removeMob(m){undoRec(m);const i=mobs.indexOf(m);if(i>=0)mobs.splice(i,1);scene.remove(m.g)}
+function clearMobs(){mobs.forEach(m=>{undoRec(m);scene.remove(m.g)});mobs.length=0}
 function restoreMobs(){((cur&&cur.mobs)||[]).forEach(a=>{const mm=spawnMob(a[0]<300?a[0]+800:(a[0]<1000?a[0]+700:a[0]),a[1],a[2],a[3],a[4],a[5]);if(mm&&a[6]!=null){mm.age=a[6];growScale(mm)}})}
 const wAt=(x,y,z)=>ISW[get(Math.floor(x),Math.floor(y),Math.floor(z))]>0;
 const angDiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=6.2832;while(d<-Math.PI)d+=6.2832;return d};
@@ -4172,6 +4226,7 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
   document.getElementById('nMetros').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCmd();if(e.key==='Enter'){e.preventDefault();document.getElementById('bMetros').click()}});
   document.getElementById('nMetros').addEventListener('keyup',e=>e.stopPropagation());
   document.querySelectorAll('.bWx').forEach(b=>b.addEventListener('click',()=>go('/meteo '+b.dataset.w)));
+  document.getElementById('bUndo').addEventListener('click',()=>go('/annuler'));
   document.getElementById('bAnSon').addEventListener('click',()=>go('/sons_animaux'));
   document.getElementById('bSon').addEventListener('click',()=>go('/son'));
   document.getElementById('bTour').addEventListener('click',()=>go('/creer_tour'));
@@ -4306,6 +4361,13 @@ function trainsEvery(N){
   say(c+' métro(s) posé(s), un tous les '+N+' blocs sur une voie de '+full.length+' blocs.','#a8e6ff');
 }
 function runCommand(line){
+  const l0=(line||'').trim();
+  const c0=norm((l0.split(/\s+/)[0]||'').replace(/^\//,''));
+  if(l0[0]==='/'&&(c0==='annuler'||c0==='undo'||c0==='defaire')){say('> '+l0,'#9fb4e8');undoLast();return}
+  const o=beginUndo('cmd');
+  try{runCommand0(line)}finally{if(o)endUndo()}
+}
+function runCommand0(line){
   line=line.trim();if(!line)return;
   say('> '+line,'#9fb4e8');
   if(line[0]!=='/'){say('<Vous> '+line);return}
@@ -4335,7 +4397,7 @@ function runCommand(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /annuler (ou Ctrl+Z) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
