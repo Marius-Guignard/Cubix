@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796654160018;window.__cubixRun=function(){
+window.__cubixBuild=1796654389240;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1126,7 +1126,7 @@ let FIREID=0;
 }
 /* --- électricité --- */
 INV['Électricité']=[];
-const ELEC={},ELP={},ELPR={};let ELWV=[],ELPB=0;let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
+const ELEC={},ELP={},ELPR={};let ELWV=[],ELPB=0,ELGF=[];let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
 {
   const S=solidT,cu=S([200,110,40]),cu2=S([150,80,28]),wh=S([238,238,232]),dk=S([40,40,44]),gy=S([150,154,160]),rd=S([210,50,40]),gn=S([70,190,80]);
   // fil : croix de câble
@@ -1158,6 +1158,14 @@ const ELEC={},ELP={},ELPR={};let ELWV=[],ELPB=0;let ELSOCK=0,ELWIRE=0,ELSWON=0,E
     ELGON=regStage('Guirlande lumineuse (allumée)',DEF[ELGOFF].t,mk(true));EMIT[ELGON]=.85;ITEMOF[ELGON]=ELGOFF;
     ELEC[ELGOFF]=2;ELEC[ELGON]=2;
     ELP[ELGOFF]=ELGON;ELPR[ELGON]=ELGOFF;
+    // versions posées au sol (éclairent vers le haut)
+    const fl=on=>{const f=on?1:.35,c=a=>S(a.map(v=>Math.round(v*f)));return[[0,1,7.5,16,2,8.5,blk0],[1,2,7,3,4.5,9,c([255,90,90])],[4,2,7,6,4.5,9,c([255,220,90])],[7,2,7,9,4.5,9,c([90,200,255])],[10,2,7,12,4.5,9,c([120,255,120])],[13,2,7,15,4.5,9,c([255,130,220])]]};
+    ELGF=[];
+    [0,1].forEach(k=>{
+      const rb=b=>k?rotBox(b,1):b;
+      const o2=regStage('Guirlande au sol '+(k?'Z':'X'),DEF[ELGOFF].t,fl(false).map(rb)),n2=regStage('Guirlande au sol '+(k?'Z':'X')+' (allumée)',DEF[ELGOFF].t,fl(true).map(rb));
+      EMIT[n2]=.85;ITEMOF[o2]=ELGOFF;ITEMOF[n2]=ELGOFF;ELEC[o2]=2;ELEC[n2]=2;ELP[o2]=n2;ELPR[n2]=o2;ELGF.push(o2);
+    });
   }
   // lanterne : éteinte / allumée
   const LAN=NAMES.indexOf('Lanterne');
@@ -2434,6 +2442,7 @@ function doAction0(button,first){
       if(!creative){if(!(bag[id]>0))return;bag[id]--;refreshSlots()}
       if(TOPOF[id]){const t2=get(tx,ty+1,tz);if(ty+1<H&&(t2===0||ISW[t2])){setBlock(tx,ty,tz,id);setBlock(tx,ty+1,tz,TOPOF[id])}else if(!creative){bag[id]++;refreshSlots()}return}
       let pid=id;
+      if(id===ELGOFF&&h.ny>0){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);pid=ELGF[Math.abs(fx)>Math.abs(fz)?1:0]}
       if(id===ELWIRE){pid=ELWV[h.ny>0?0:h.ny<0?1:h.nx>0?2:h.nx<0?3:h.nz>0?4:5]}
       if(STAIRV[id]){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);pid=STAIRV[id][Math.abs(fx)>Math.abs(fz)?(fx>0?1:2):(fz>0?3:0)]}
       if(BEDV[id]){
