@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796648706585;window.__cubixRun=function(){
+window.__cubixBuild=1796649157488;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1397,14 +1397,32 @@ function gatherEmitters(ch){
   }
   return out;
 }
-function glowAt(EM,x,y,z,own){
+function lineClear(LK,sx,sy,sz,ex,ey,ez,skipE){
+  const dx=ex-sx,dy=ey-sy,dz=ez-sz,d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+  if(d<1)return true;
+  const n=Math.ceil(d/.5);
+  for(let i=0;i<=n;i++){
+    const t=i/n;
+    if(d*(1-t)<skipE)break;
+    if(LK(Math.floor(sx+dx*t),Math.floor(sy+dy*t),Math.floor(sz+dz*t)))return false;
+  }
+  return true;
+}
+function glowAt(EM,x,y,z,own,LK,fc){
   let g=own?1:0;
   for(let i=0;i<EM.length;i++){
     const e=EM[i],dx=e[0]-x,dy=e[1]-y,dz=e[2]-z,d2=dx*dx+dy*dy+dz*dz;
     if(d2>=GR*GR)continue;
     const d=Math.sqrt(d2);
     const v=e[3]>=.95?(d<=10?e[3]:e[3]*Math.pow(1-(d-10)/(GR-10),1.5)):(d>=12?0:e[3]*Math.pow(1-d/12,1.3));
-    if(v>g)g=v;
+    if(v<=g)continue;
+    if(LK&&d>1.2){
+      let sx=x,sy=y,sz=z;
+      if(fc){sx+=(fc[3]-x)*.25+fc[0]*.1;sy+=(fc[4]-y)*.25+fc[1]*.1;sz+=(fc[5]-z)*.25+fc[2]*.1}
+      else{sx+=dx/d*.12;sy+=dy/d*.12;sz+=dz/d*.12}
+      if(!lineClear(LK,sx,sy,sz,e[0],e[1],e[2],.9))continue;
+    }
+    g=v;
   }
   return g;
 }
@@ -1414,7 +1432,7 @@ function nbAt(ch,x,y,z){
   const o=chunkMap.get(ckey(ch.cx+(x<0?-1:x>=CS?1:0),ch.cz+(z<0?-1:z>=CS?1:0)));
   return o?o.d[(y*CS+(z&15))*CS+(x&15)]:0;
 }
-function emitModel(g,boxes,lx,y,lz,EM,b){
+function emitModel(g,boxes,lx,y,lz,EM,b,LK){
   for(const bb of boxes){
     const X=[bb[0]/16,bb[3]/16],Y=[bb[1]/16,bb[4]/16],Z=[bb[2]/16,bb[5]/16],tile=bb[6];
     const tx=tile%TW,ty=Math.floor(tile/TW),u0=tx/TW+.002/TW,u1=(tx+1)/TW-.002/TW,v0=1-(ty+1)/TR+.002/TR,v1=1-ty/TR-.002/TR;
@@ -1423,7 +1441,7 @@ function emitModel(g,boxes,lx,y,lz,EM,b){
       for(let q=0;q<4;q++){
         const c=F.c[q],px=lx+X[c[0]],py=y+Y[c[1]],pz=lz+Z[c[2]];
         g.p.push(px,py,pz);g.u.push(UVQ[q][0]?u1:u0,UVQ[q][1]?v1:v0);g.c.push(F.s,F.s,F.s);
-        g.l.push(glowAt(EM,px,py,pz,EMIT[b]||0));
+        g.l.push(glowAt(EM,px,py,pz,EMIT[b]||0,LK,null));
       }
       g.i.push(base,base+1,base+2,base,base+2,base+3);
     }
@@ -1433,12 +1451,17 @@ function buildChunk(ch){
   const A={p:[],u:[],c:[],i:[],l:[]},B={p:[],u:[],c:[],i:[],l:[]},C={p:[],u:[],c:[],i:[],l:[]};
   const EM=gatherEmitters(ch);
   const d=ch.d,cx=ch.cx,cz=ch.cz,pad=0.002;
+  let LK=null;
+  if(EM.length){
+    const NBD=[];for(let a=-1;a<=1;a++)for(let b2=-1;b2<=1;b2++)NBD.push(chunkMap.get(ckey(cx+a,cz+b2)));
+    LK=(x,y,z)=>{if(y<0||y>=H)return false;const o2=NBD[((x>>4)+1)*3+((z>>4)+1)];if(!o2)return false;const bb=o2.d[(y*CS+(z&15))*CS+(x&15)];return bb!==0&&!TRANSP.has(bb)};
+  }
   for(let y=0;y<=ch.maxY;y++)for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){
     const b=d[(y*CS+lz)*CS+lx];if(!b)continue;
     if(MODELS[b]){
       let bxs=MODELS[b];
       if(typeof bxs==='function')bxs=bxs((ddx,ddz,ddy)=>{const nn=nbAt(ch,lx+ddx,y+(ddy||0),lz+ddz);return CONN[nn]||isOpaque(nn)},!!(ch.od&&ch.od.has((y*CS+lz)*CS+lx)),(ddx,ddz)=>nbAt(ch,lx+ddx,y,lz+ddz));
-      emitModel(A,bxs,lx,y,lz,EM,b);continue}
+      emitModel(A,bxs,lx,y,lz,EM,b,LK);continue}
     const g=LV[b]?C:(ISW[b]?B:A),def=DEF[b],op=isOpaque(b);
     let hh=1;
     if(LV[b]&&!LV[nbAt(ch,lx,y+1,lz)])hh=b===LAVA?.88:.2+.085*LLV[b];
@@ -1458,12 +1481,13 @@ function buildChunk(ch){
       const u0=tx/TW+pad/TW,u1=(tx+1)/TW-pad/TW;
       const v0=1-(ty+1)/TR+pad/TR,v1=1-ty/TR-pad/TR;
       const base=g.p.length/3;
+      const fc=LK?[F.n[0],F.n[1],F.n[2],lx+.5+F.n[0]*.5,y+.5+F.n[1]*.5,lz+.5+F.n[2]*.5]:null;
       for(let q=0;q<4;q++){
         const c=F.c[q];
         g.p.push(lx+c[0],y+c[1]*hh,lz+c[2]);
         g.u.push(UVQ[q][0]?u1:u0,UVQ[q][1]?v1:v0);
         g.c.push(F.s,F.s,F.s);
-        g.l.push(glowAt(EM,lx+c[0],y+c[1],lz+c[2],EMIT[b]||0));
+        g.l.push(glowAt(EM,lx+c[0],y+c[1],lz+c[2],EMIT[b]||0,LK,fc));
       }
       g.i.push(base,base+1,base+2,base,base+2,base+3);
     }
@@ -1530,6 +1554,11 @@ function setBlock(x,y,z,b,noSave){
   const li=(y*CS+(z&15))*CS+(x&15);
   const old=ch.d[li];if(UNDO.cur&&!noSave&&old!==b)UNDO.cur.b.push(x,y,z,old,b);ch.d[li]=b;if(ch.od&&ch.od.delete(li)&&cur.doorsOpen)cur.doorsOpen[cx+','+cz]=Array.from(ch.od);if(y+1>ch.maxY)ch.maxY=y+1;
   if(EMIT[b]!==undefined||EMIT[old]!==undefined){ch.em=null;for(let a=-1;a<=1;a++)for(let c2=-1;c2<=1;c2++){const o=chunkMap.get(ckey(cx+a,cz+c2));if(o)dirty.add(o)}}
+  if(isOpaque(old)!==isOpaque(b)&&!(EMIT[b]!==undefined||EMIT[old]!==undefined)){
+    let hasE=false;const near=[];
+    for(let a=-1;a<=1;a++)for(let c2=-1;c2<=1;c2++){const o=chunkMap.get(ckey(cx+a,cz+c2));if(o){near.push(o);if(chunkEmitters(o).length)hasE=true}}
+    if(hasE)near.forEach(o=>dirty.add(o));
+  }
   if(GROW[b])plants.add(x+','+y+','+z);
   if(!noSave){const k=cx+','+cz;(cur.edits[k]||(cur.edits[k]={}))[li]=b;needSave=true}
   if(LV[old]||LV[b]||ISW[old]||ISW[b]||ISW[get(x+1,y,z)]||ISW[get(x-1,y,z)]||ISW[get(x,y+1,z)]||ISW[get(x,y-1,z)]||ISW[get(x,y,z+1)]||ISW[get(x,y,z-1)])wake(x,y,z);
@@ -3335,7 +3364,7 @@ function lampNear(x,y,z,r){
   const cx=Math.floor(x)>>4,cz=Math.floor(z)>>4;
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
     const ch=chunkMap.get(ckey(cx+a,cz+b));if(!ch)continue;
-    for(const e of chunkEmitters(ch)){if(e[3]<.95)continue;const dx=e[0]+.5-x,dy=e[1]+.5-y,dz=e[2]+.5-z;if(dx*dx+dy*dy+dz*dz<=r*r)return true}
+    for(const e of chunkEmitters(ch)){if(e[3]<.95)continue;const dx=e[0]+.5-x,dy=e[1]+.5-y,dz=e[2]+.5-z;if(dx*dx+dy*dy+dz*dz<=r*r&&lineClear((a2,b2,c2)=>isOpaque(get(a2,b2,c2)),x,y,z,e[0]+.5,e[1]+.5,e[2]+.5,.9))return true}
   }
   return false;
 }
