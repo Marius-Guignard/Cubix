@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796659309710;window.__cubixRun=function(){
+window.__cubixBuild=1796660772538;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1126,7 +1126,7 @@ let FIREID=0;
 }
 /* --- électricité --- */
 INV['Électricité']=[];
-const ELEC={},ELP={},ELPR={};let ELWS={},ELWA={},ELWV=[],ELPB=0,ELGF=[];let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
+const ELEC={},ELP={},ELPR={};let ELLT=0,ELLO=0,ELWS={},ELWA={},ELWV=[],ELPB=0,ELGF=[];let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
 {
   const S=solidT,cu=S([200,110,40]),cu2=S([150,80,28]),wh=S([238,238,232]),dk=S([40,40,44]),gy=S([150,154,160]),rd=S([210,50,40]),gn=S([70,190,80]);
   // fil : croix de câble
@@ -1198,7 +1198,7 @@ const ELEC={},ELP={},ELPR={};let ELWS={},ELWA={},ELWV=[],ELPB=0,ELGF=[];let ELSO
       MODELS[off]=MODELS[lt].map(bx=>bx[6]===lpLamp?bx.slice(0,6).concat([dimT]):bx);
       PASSB[off]=PASSB[lt];
       BASEOF[off]=lb;ITEMOF[off]=lt;
-      ELEC[lt]=2;ELEC[off]=2;ELP[off]=lt;ELPR[lt]=off;ELEC[lb]=3;ELPB=lb;
+      ELEC[lt]=2;ELEC[off]=2;ELP[off]=lt;ELPR[lt]=off;ELEC[lb]=3;ELPB=lb;ELLT=lt;ELLO=off;
     }
   }
   // lampe à plafond
@@ -1212,6 +1212,39 @@ const ELEC={},ELP={},ELPR={};let ELWS={},ELWA={},ELWV=[],ELPB=0,ELGF=[];let ELSO
   }
   const ins=(c,i)=>{if(i>0&&!INV[c].includes(i))INV[c].push(i)};
   [ELWIRE,ELSOCK,ELSWON].forEach(i=>ins('Électricité',i));ins('Électricité',ELGOFF);ins('Électricité',LAN);
+}
+/* --- sapin de Noël décoré --- */
+{
+  const S=solidT,g1=S([26,98,46]),g2=S([40,128,58]),g3=S([58,152,72]),tr=S([104,70,38]),sn=S([245,248,250]),rd=S([220,40,40]),gd=S([245,200,60]),bl=S([60,110,220]),pk=S([240,120,190]),st=S([255,226,90]),wh=S([255,250,230]);
+  const ic=sprite((x,y)=>{
+    if(x>=7&&x<=8&&y>=13)return[104,70,38,255];
+    if(y===0&&(x===7||x===8))return[255,226,90,255];
+    if(y===1&&x>=6&&x<=9)return[255,226,90,255];
+    for(const L of [[2,5,3],[5,8,5],[8,11,7],[11,13,8]]){if(y>=L[0]&&y<=L[1]){const w=L[2]-(L[1]-y)*.0+ (y-L[0])*.6;if(Math.abs(x-7.5)<=w){const c=((x*3+y*5)%7===0)?[230,60,60,255]:((x+y*2)%9===0)?[250,210,70,255]:(y%2?[40,128,58,255]:[30,105,48,255]);return c}}}
+    return null});
+  const orn=(x,y,z,t)=>[x,y,z,x+1.6,y+1.6,z+1.6,t];
+  const base=regPlant('Décoration','Sapin de Noël',ic,[
+    [6.5,0,6.5,9.5,3,9.5,tr],
+    [0.5,3,0.5,15.5,7,15.5,g1],[1,7,1,15,8,15,sn],
+    [2.5,8,2.5,13.5,12,13.5,g2],[3,12,3,13,13,13,sn],
+    [4.5,13,4.5,11.5,16,11.5,g3],
+    orn(-.2,4,3,rd),orn(14.6,4.2,9,gd),orn(5,4,-.2,bl),orn(9,4.5,14.6,pk),orn(2,5.4,14.4,gd),orn(13.6,5,1.5,rd),
+    orn(1.4,9,6,gd),orn(12.2,9.3,4,bl),orn(7,9,12.2,rd),orn(4,9.6,1.6,pk)]);
+  const top=regPlant(null,'Sapin de Noël haut',ic,[
+    [5,0,5,11,3.5,11,g3],[6,3.5,6,10,3.8,10,sn],[6.5,3.8,6.5,9.5,7,9.5,g3],[7.3,7,7.3,8.7,9,8.7,g2],
+    [6.6,9,7.4,9.4,12.2,8.6,st],[6,10,7.4,10,11.2,8.6,st],[7.4,10,6.6,8.6,11.2,9.4,st],
+    orn(4.4,1.4,6.6,gd),orn(10,1.2,7,rd),orn(7,1,10,bl),orn(7,1.4,4.4,pk),orn(7.2,4.8,6.1,rd),orn(8,5,8.6,gd)]);
+  PASSB[base]=0;PASSB[top]=0;
+  TOPOF[base]=top;BASEOF[top]=base;
+}
+/* --- herbes sauvages (générées dans les mondes) --- */
+let GRASSA=0,GRASSB=0;
+{
+  const S=solidT,a=S([88,156,52]),b=S([66,132,44]),c=S([112,178,64]),d=S([140,196,84]);
+  const blades=(sets)=>sets.map(q=>[q[0],0,q[1],q[0]+1.1,q[2],q[1]+1.1,q[3]]);
+  const ic=sprite((x,y)=>{const bl=[[3,6,2],[5,3,1],[7,2,3],[9,4,1],[11,6,2],[6,9,3],[10,8,3],[4,10,3]];for(const q of bl){if(Math.abs(x-q[0])<1&&y>=q[1]*0+(14-(q[2]*2+4))&&y<=14)return[(y%2?[88,156,52]:[112,178,64]).concat(255)][0]}return null});
+  GRASSA=regPlant('Nature','Herbe haute',ic,blades([[3,6,5,a],[5,3,8,c],[7,8,9,a],[9,5,7,d],[11,9,6,b],[6,11,8,c],[10,3,6,b],[4,10,7,a],[8,6,10,d]]));
+  GRASSB=regPlant('Nature','Herbe sauvage',ic,blades([[2,7,4,b],[4,4,6,a],[6,9,5,c],[8,3,7,a],[10,8,4,d],[12,5,5,b],[5,12,6,c],[9,11,5,a]]));
 }
 const PROPT=newTile(()=>[0,0,0,0]);
 const SOIL=new Uint8Array(2048);[1,2,ID('Podzol'),ID('Mycélium'),ID('Terre grossière'),ID('Terre labourée'),ID('Argile')].forEach(i=>{if(i>0)SOIL[i]=1});
@@ -1298,7 +1331,7 @@ function strSeed(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt
 function makeWorld(name,seedText){
   const t=(seedText||'').trim();
   const sd=t?(/^-?\d+$/.test(t)?(parseInt(t,10)|0):strSeed(t)):(Math.floor(Math.random()*2e9)-1e9);
-  return{id:Date.now()+Math.floor(Math.random()*1000),name:name||'Monde',seed:sd,mods:{trees:true,ores:true,caves:true},v2:true,edits:{},bag:{},hotbar:null,pos:null};
+  return{id:Date.now()+Math.floor(Math.random()*1000),name:name||'Monde',seed:sd,mods:{trees:true,ores:true,caves:true},v2:true,v3:true,edits:{},bag:{},hotbar:null,pos:null};
 }
 if(!worlds.length)worlds.push(makeWorld('Mon monde',''));
 
@@ -1323,7 +1356,8 @@ function fbm(x,z,oct){let s=0,a=1,t=0,f=1;for(let i=0;i<oct;i++){s+=a*vnoise(x*f
 const stretch=v=>Math.max(0,Math.min(1,(v-.5)*1.7+.5));
 const sstep=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)};
 const BIOMES=['Océan','Plage','Plaine','Forêt','Désert','Toundra','Montagne','Sommet'];
-let V2=true;
+let V2=true,V3=false;
+const LAKE0=.55;
 function colInfo(x,z){
   const cont=V2?stretch(fbm(x/1300+100,z/1300-50,2)):stretch(fbm(x/380+100,z/380-50,3));
   const base=SEA-9+(cont-(V2?.1:.3))*55;
@@ -1348,6 +1382,13 @@ function colInfo(x,z){
     const rv=Math.abs(fbm(x/75-600,z/75+300,2)-.5);
     if(h>SEA&&h<=SEA+14&&rv<.013){h=SEA-2+Math.floor(rv*120)}
   }
+  let lakeT=0;
+  if(V3){
+    // lacs avec rives en pente douce
+    const lk=fbm(x/62+1500,z/62-800,2);
+    lakeT=sstep(LAKE0,LAKE0+.07,lk);
+    if(lakeT>0&&h>SEA-3&&h<=SEA+16){const tg=SEA-2-Math.floor(lakeT*3);h=Math.floor(h+(tg-h)*Math.min(1,lakeT*1.2))}
+  }
   const temp=stretch(fbm(x/330+300,z/330+300,2))-Math.max(0,h-SEA-18)*.012;
   const moist=stretch(fbm(x/280-700,z/280+900,2));
   let bio;
@@ -1355,12 +1396,14 @@ function colInfo(x,z){
   else if(h>SEA+46)bio=7;else if(h>SEA+32)bio=6;
   else if(temp<.3)bio=5;else if(temp>.62&&moist<.55)bio=4;
   else if(moist>(V2?.47:.55))bio=3;else bio=2;
+  if(lakeT>0&&h>SEA&&h<=SEA+3)bio=1;
   return{h,bio,temp,moist};
 }
 function cave(x,y,z){
   const n=vnoise(x/20+y*.06,z/20-y*.08);if(Math.abs(n-.5)>.05)return false;
   const m=vnoise(x/13-y*.09+50,z/13+y*.07-30);return Math.abs(m-.5)<.07;
 }
+const GRASSFL=['Pissenlit','Coquelicot','Bleuet','Pâquerette','Tulipe blanche','Muguet'].map(n=>NAMES.indexOf(n)).filter(i=>i>0);
 const pendingWake=[],pendingPlants=[];
 function genChunk(cx,cz){
   const d=new Uint16Array(CS*H*CS);
@@ -1390,6 +1433,11 @@ function genChunk(cx,cz){
       d[(y*CS+lz)*CS+lx]=b;
     }
     for(let y=h+1;y<=SEA;y++)d[(y*CS+lz)*CS+lx]=WATER;
+    if(top===1&&h>SEA&&h+1<H-1&&(bio===2||bio===3)){
+      const gr=hash(wx*5+3,wz*11+7);
+      if(gr<(bio===3?.2:.3)){d[((h+1)*CS+lz)*CS+lx]=gr<.1?GRASSA:GRASSB;if(h+1>maxY)maxY=h+1}
+      else if(gr<(bio===3?.215:.325)){const fl=GRASSFL[Math.floor(hash(wx+9,wz+21)*GRASSFL.length)%GRASSFL.length];if(fl){d[((h+1)*CS+lz)*CS+lx]=fl;if(h+1>maxY)maxY=h+1}}
+    }
     if(h>=2&&h<SEA-1&&M.trees!==false){
       const pa=hash(Math.floor(wx/7)+900,Math.floor(wz/7)+31),rr=hash(wx*3+7,wz*5+13),dep=SEA-h;
       const pk=a=>a[Math.floor(hash(wx+41,wz+67)*a.length)%a.length];
@@ -1675,6 +1723,14 @@ function setBlock(x,y,z,b,noSave){
   if(GROW[b])plants.add(x+','+y+','+z);
   if(!noSave){const k=cx+','+cz;(cur.edits[k]||(cur.edits[k]={}))[li]=b;needSave=true}
   if(!b&&cur.xw){delete cur.xw[x+','+y+','+z]}
+  if(cur&&(b===ELPB||old===ELPB||b===ELSWON||b===ELSWOFF||old===ELSWON||old===ELSWOFF)){
+    const kk=x+','+y+','+z;
+    if(byPlayer&&b===ELPB&&old!==ELPB){(cur.myLamps||(cur.myLamps={}))[kk]=1;needSave=true}
+    if(old===ELPB&&b!==ELPB&&cur.myLamps&&cur.myLamps[kk]){delete cur.myLamps[kk];needSave=true}
+    const isSw=q=>q===ELSWON||q===ELSWOFF;
+    if(byPlayer&&isSw(b)&&!isSw(old)){cur.lastSw=[x,y,z];needSave=true}
+    if(isSw(old)&&!isSw(b)&&cur.lastSw&&cur.lastSw[0]===x&&cur.lastSw[1]===y&&cur.lastSw[2]===z){cur.lastSw=null;needSave=true}
+  }
   if((ELEC[b]||ELEC[old])&&!noSave)wireRefresh(x,y,z);
   if((ELEC[b]||ELEC[old])&&!elecBusy&&!noSave)elecUpdate(x,y,z);
   if(LV[old]||LV[b]||ISW[old]||ISW[b]||ISW[get(x+1,y,z)]||ISW[get(x-1,y,z)]||ISW[get(x,y+1,z)]||ISW[get(x,y-1,z)]||ISW[get(x,y,z+1)]||ISW[get(x,y,z-1)])wake(x,y,z);
@@ -2404,9 +2460,10 @@ function makeLimMesh(k,v){
 }
 function buildStops(){stopM.forEach((g,k)=>scene.remove(g));stopM.clear();if(cur&&cur.metroStops)for(const k in cur.metroStops)makeStopMesh(k);limM.forEach((g,k)=>scene.remove(g));limM.clear();if(cur&&cur.metroLimits)for(const k in cur.metroLimits)makeLimMesh(k,cur.metroLimits[k])}
 function restoreTrains(){((cur&&cur.trains)||[]).forEach(a=>addTrain(a[0],a[1],a[2],a[3],a[4]))}
+let byPlayer=false;
 function doAction(button,first){
-  const o=beginUndo('click');
-  try{return doAction0(button,first)}finally{if(o)endUndo()}
+  const o=beginUndo('click');byPlayer=true;
+  try{return doAction0(button,first)}finally{byPlayer=false;if(o)endUndo()}
 }
 function doAction0(button,first){
   const h=raycast();
@@ -3240,16 +3297,31 @@ function elecUpdate(x0,y0,z0){
     });
     while(q4.length){const p=q4.pop();for(const d of ELN){const x=p[0]+d[0],y=p[1]+d[1],z=p[2]+d[2],k=K(x,y,z);if(cons.has(k)&&!pws.has(k)){pws.add(k);q4.push([x,y,z])}}}
     cons.forEach((p,k)=>{
-      const b=get(p[0],p[1],p[2]),base=ELPR[b]!==undefined?ELPR[b]:b,want=pws.has(k)?ELP[base]:base;
+      const b=get(p[0],p[1],p[2]);
+      if(cur&&cur.lampLink&&cur.myLamps&&(b===ELLT||b===ELLO)){const lk=p[0]+','+(p[1]-1)+','+p[2];if(cur.myLamps[lk]&&!(cur.outLamps&&cur.outLamps[lk]))return}
+      const base=ELPR[b]!==undefined?ELPR[b]:b,want=pws.has(k)?ELP[base]:base;
       if(b!==want)setBlock(p[0],p[1],p[2],want);
     });
   }catch(e){}
   elecBusy=false;
 }
+function lampSync(){
+  if(!cur||!cur.lampLink||!cur.lastSw||!cur.myLamps)return;
+  const sw=get(cur.lastSw[0],cur.lastSw[1],cur.lastSw[2]);
+  if(sw!==ELSWON&&sw!==ELSWOFF)return;
+  const want=sw===ELSWON?ELLT:ELLO;
+  for(const k in cur.myLamps){
+    const c=k.split(',').map(Number);
+    if(get(c[0],c[1],c[2])!==ELPB||(cur.outLamps&&cur.outLamps[k]))continue;
+    const t=get(c[0],c[1]+1,c[2]);
+    if((t===ELLT||t===ELLO)&&t!==want)setBlock(c[0],c[1]+1,c[2],want);
+  }
+}
 function elecToggle(x,y,z){
   const b=get(x,y,z);
   setBlock(x,y,z,b===ELSWON?ELSWOFF:ELSWON);
   nameEl.textContent=b===ELSWON?'Interrupteur : coupé':'Interrupteur : allumé';nameTimer=1.4;
+  try{lampSync()}catch(e){}
 }
 // ===== FILS SUPPLÉMENTAIRES DANS UN MÊME BLOC =====
 const XWMAT=new THREE.MeshBasicMaterial({color:0xc86e28}),xwM=new Map();
@@ -3354,7 +3426,7 @@ function propTick(dt,light){
   if(!cur)return;
   propScanT-=dt;
   if(propScanT<=0){
-    propScanT=.5;propScan();try{xwSync()}catch(e){}
+    propScanT=.5;propScan();try{lampSync()}catch(e){}try{xwSync()}catch(e){}
     const want=new Set();
     for(const e of propList){
       const key=e[0]+','+e[1]+','+e[2]+','+e[3];want.add(key);
@@ -3431,12 +3503,13 @@ const WX={type:'clair',cov:0,rain:0,snow:0,storm:0,auto:true,timer:40,flash:0,ne
 const WXN={clair:'☀️ Grand beau',nuageux:'☁️ Nuageux',pluie:'🌧️ Pluie',neige:'❄️ Neige',orage:'⛈️ Orage'};
 const WXT={clair:[0,0,0,0],nuageux:[.75,0,0,0],pluie:[1,1,0,0],neige:[.9,0,1,0],orage:[1,1,0,1]};
 const wxGrp=new THREE.Group();scene.add(wxGrp);
-const WRN=1400,WSN=1200,WXR=22,WXH=22;
+const WRN=2200,WSN=1200,WXR=22,WXH=22;
 const rainG=new THREE.BufferGeometry();const rp=new Float32Array(WRN*6);
 for(let i=0;i<WRN;i++){const x=(Math.random()-.5)*2*WXR,y=Math.random()*WXH-4,z=(Math.random()-.5)*2*WXR;rp.set([x,y,z,x-.04,y-.7,z-.02],i*6)}
 rainG.setAttribute('position',new THREE.BufferAttribute(rp,3));
-const rainM=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0xaec6e6,transparent:true,opacity:.55,fog:false,depthWrite:false}));
+const rainM=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0x2f78ff,transparent:true,opacity:.7,fog:false,depthWrite:false}));
 rainM.frustumCulled=false;rainM.visible=false;wxGrp.add(rainM);
+const rainX=[[.045,0],[0,.045],[.045,.045]].map(q=>{const r=new THREE.LineSegments(rainG,rainM.material);r.position.set(q[0],0,q[1]);r.frustumCulled=false;r.visible=false;wxGrp.add(r);return r});
 const snowG=new THREE.BufferGeometry();const sp=new Float32Array(WSN*3);
 for(let i=0;i<WSN;i++)sp.set([(Math.random()-.5)*2*WXR,Math.random()*WXH-4,(Math.random()-.5)*2*WXR],i*3);
 snowG.setAttribute('position',new THREE.BufferAttribute(sp,3));
@@ -3500,7 +3573,7 @@ function weatherTick(dt,dayF){
   }
   // précipitations
   const rv=WX.rain>.05,sv=WX.snow>.05;
-  rainM.visible=rv;snowM.visible=sv;rainM.material.opacity=.15+.45*WX.rain;snowM.material.opacity=.3+.6*WX.snow;
+  rainM.visible=rv;rainX.forEach(r=>{r.visible=rv});snowM.visible=sv;rainM.material.opacity=.3+.55*WX.rain;snowM.material.opacity=.3+.6*WX.snow;
   wxGrp.position.set(P.x,P.y+EYE,P.z);
   wxRT-=dt;if((rv||sv)&&wxRT<=0){wxRT=.25;wxRefresh()}
   if(rv){
@@ -4983,7 +5056,7 @@ function runCommand0(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /annuler (ou Ctrl+Z) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /annuler (ou Ctrl+Z) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
@@ -5074,6 +5147,32 @@ function runCommand0(line){
       if(!sp){say('Animal inconnu. Tapez /animaux pour la liste.','#ff8a8a');break}
       if(spawnAtHit(sp.id,n))say(sp.n+' ajouté.','#8be28b');
       break;}
+    case 'lampadaires':case 'lampadaire':case 'reseau':case 'creer_reseau':{
+      if(!cur)break;
+      cur.lampLink=true;cur.outLamps={};needSave=true;
+      const n=cur.myLamps?Object.keys(cur.myLamps).length:0;
+      if(!cur.lastSw)say('Réseau créé ('+n+' lampadaires à toi). Pose un interrupteur : il les commandera tous, sans fils.','#ffd86b');
+      else{say('Réseau créé : tes '+n+' lampadaires (pas ceux des villages) sont commandés par ton dernier interrupteur, sans fils.','#8be28b');lampSync()}
+      break}
+    case 'defaire_reseau':case 'defaire_le_reseau':case 'supprimer_reseau':{
+      if(!cur)break;
+      if(!cur.lampLink){say('Il n\'y a pas de réseau à défaire.','#ffd86b');break}
+      cur.lampLink=false;needSave=true;
+      say('Réseau défait : les lampadaires ne sont plus commandés par l\'interrupteur (ils reviennent aux fils).','#ffd86b');
+      for(const k in (cur.myLamps||{})){const c=k.split(',').map(Number);if(get(c[0],c[1],c[2])===ELPB)elecUpdate(c[0],c[1]+1,c[2])}
+      break}
+    case 'sortir_du_reseau':case 'sortir_reseau':case 'quitter_reseau':{
+      if(!cur)break;
+      const h=raycast();
+      let key=null;
+      if(h){const hb=get(h.x,h.y,h.z);if(hb===ELPB)key=h.x+','+h.y+','+h.z;else if(hb===ELLT||hb===ELLO)key=h.x+','+(h.y-1)+','+h.z}
+      if(!key){say('Vise un lampadaire, puis tape /sortir_du_reseau.','#ff8a8a');break}
+      if(!cur.lampLink||!cur.myLamps||!cur.myLamps[key]){say('Ce lampadaire n\'est pas dans ton réseau.','#ffd86b');break}
+      if(!cur.outLamps)cur.outLamps={};
+      cur.outLamps[key]=1;needSave=true;
+      {const c=key.split(',').map(Number);elecUpdate(c[0],c[1]+1,c[2])}
+      say('Ce lampadaire ne dépend plus de l\'interrupteur (il revient aux fils).','#8be28b');
+      break}
     case 'animaux':say('Animaux : '+SPECIES.map(s=>s.n).join(', ')+'.','#ffd86b');break;
     case 'supprimer_animaux':{const n=mobs.length;clearMobs();needSave=true;say(n+' animaux supprimés.');break}
     case 'position':case 'pos':say('Position : '+P.x.toFixed(1)+' '+P.y.toFixed(1)+' '+P.z.toFixed(1)+' — '+BIOMES[colInfo(Math.floor(P.x),Math.floor(P.z)).bio]);break;
@@ -5086,7 +5185,7 @@ function runCommand0(line){
 
 /* ---------- Lancer / quitter une partie ---------- */
 function startGame(w){
-  cur=w;seed=w.seed|0;V2=!!w.v2;
+  cur=w;seed=w.seed|0;V2=!!w.v2;V3=!!w.v3;
   if(!cur.edits)cur.edits={};if(!cur.mods)cur.mods={trees:true,ores:true,caves:true};
   creative=!!mset.creative;damage=!!mset.damage;
   {
