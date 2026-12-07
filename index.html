@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796656087179;window.__cubixRun=function(){
+window.__cubixBuild=1796656411382;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1674,6 +1674,7 @@ function setBlock(x,y,z,b,noSave){
   if(PROPB[b]||PROPB[old])ch.pr=null;
   if(GROW[b])plants.add(x+','+y+','+z);
   if(!noSave){const k=cx+','+cz;(cur.edits[k]||(cur.edits[k]={}))[li]=b;needSave=true}
+  if(!b&&cur.xw){delete cur.xw[x+','+y+','+z]}
   if((ELEC[b]||ELEC[old])&&!noSave)wireRefresh(x,y,z);
   if((ELEC[b]||ELEC[old])&&!elecBusy&&!noSave)elecUpdate(x,y,z);
   if(LV[old]||LV[b]||ISW[old]||ISW[b]||ISW[get(x+1,y,z)]||ISW[get(x-1,y,z)]||ISW[get(x,y+1,z)]||ISW[get(x,y-1,z)]||ISW[get(x,y,z+1)]||ISW[get(x,y,z-1)])wake(x,y,z);
@@ -2457,6 +2458,20 @@ function doAction0(button,first){
       return}
     const tx=h.x+h.nx,ty=h.y+h.ny,tz=h.z+h.nz;
     const t=get(tx,ty,tz);
+    if(id===ELWIRE&&ELWS[t]){
+      if(first){
+        const sf=h.ny>0?0:h.ny<0?1:h.nx>0?2:h.nx<0?3:h.nz>0?4:5;
+        const key=tx+','+ty+','+tz;
+        if(!cur.xw)cur.xw={};
+        const ls=cur.xw[key]||[];
+        if(sf===ELWS[t][0]||ls.some(l=>l[0]===sf)){nameEl.textContent='Il y a déjà un fil sur cette face';nameTimer=1.4;return}
+        if(!creative){if(!(bag[id]>0))return;bag[id]--;refreshSlots()}
+        const ax=sf<2?1:sf<4?0:2,oa=[0,1,2].filter(q=>q!==ax);
+        let mk;if(sf<2){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);const alongX=Math.abs(fx)>Math.abs(fz);mk=(alongX===(oa[0]===0))?3:12}else mk=oa.indexOf(1)===0?3:12;
+        if(keys['ShiftLeft']||keys['ShiftRight'])mk=mk===3?12:3;
+        ls.push([sf,mk]);cur.xw[key]=ls;needSave=true;try{xwSync()}catch(e){}
+      }
+      return}
     if(ty>=0&&ty<H&&(t===0||ISW[t]||LV[t])&&!hitsPlayer(tx,ty,tz)){
       if(id===METSIGN&&!stopNear(tx,ty,tz)){if(first)say('🚇 Le panneau de métro se pose à moins de 3 blocs d\'un arrêt de métro.','#ff8a8a');return}
       if(!creative){if(!(bag[id]>0))return;bag[id]--;refreshSlots()}
@@ -3231,6 +3246,32 @@ function elecToggle(x,y,z){
   setBlock(x,y,z,b===ELSWON?ELSWOFF:ELSWON);
   nameEl.textContent=b===ELSWON?'Interrupteur : coupé':'Interrupteur : allumé';nameTimer=1.4;
 }
+// ===== FILS SUPPLÉMENTAIRES DANS UN MÊME BLOC =====
+const XWMAT=new THREE.MeshBasicMaterial({color:0xc86e28}),xwM=new Map();
+function xwBoxes(sf,mask){
+  const lo=sf===1?false:sf===0?true:sf===2?true:sf===3?false:sf===4?true:false;
+  const ax=sf<2?1:sf<4?0:2,a0=lo?0:15.5,a1=lo?.5:16,o=[0,1,2].filter(i=>i!==ax),r=[];
+  const mk=(u0,u1,v0,v1)=>{const q=[0,0,0,0,0,0];q[ax]=a0;q[ax+3]=a1;q[o[0]]=u0;q[o[0]+3]=u1;q[o[1]]=v0;q[o[1]+3]=v1;return q};
+  if(mask&1)r.push(mk(7.25,16,7.25,8.75));if(mask&2)r.push(mk(0,8.75,7.25,8.75));
+  if(mask&4)r.push(mk(7.25,8.75,7.25,16));if(mask&8)r.push(mk(7.25,8.75,0,8.75));
+  if(!r.length)r.push(mk(7,9,7,9));return r}
+function xwSync(){
+  const xw=cur&&cur.xw;if(!xw){xwM.forEach(g=>scene.remove(g));xwM.clear();return}
+  const want=new Set();
+  for(const k in xw){
+    const c=k.split(',').map(Number);
+    if(Math.abs(c[0]-P.x)>40||Math.abs(c[2]-P.z)>40)continue;
+    const sig=k+'|'+JSON.stringify(xw[k]);want.add(sig);
+    if(xwM.has(sig))continue;
+    const g=new THREE.Group();
+    xw[k].forEach(l=>xwBoxes(l[0],l[1]).forEach(q=>{
+      const mm=new THREE.Mesh(new THREE.BoxGeometry((q[3]-q[0])/16,(q[4]-q[1])/16,(q[5]-q[2])/16),XWMAT);
+      mm.position.set((q[0]+q[3])/32,(q[1]+q[4])/32,(q[2]+q[5])/32);g.add(mm)}));
+    g.position.set(c[0],c[1],c[2]);scene.add(g);xwM.set(sig,g);
+  }
+  xwM.forEach((g,s)=>{if(!want.has(s)){scene.remove(g);xwM.delete(s)}});
+}
+function xwClear(){xwM.forEach(g=>scene.remove(g));xwM.clear()}
 // ===== FRUITS ET LÉGUMES EN 3D (formes arrondies, pas de pixels) =====
 const PROPB={},propM=new Map(),PROPTPL={};
 let propList=[],propScanT=0;
@@ -3281,12 +3322,12 @@ function propScan(){
   propList.sort((u,v)=>((u[0]-P.x)**2+(u[2]-P.z)**2)-((v[0]-P.x)**2+(v[2]-P.z)**2));
   if(propList.length>240)propList.length=240;
 }
-function propClear(){propM.forEach(g=>scene.remove(g));propM.clear();propList=[]}
+function propClear(){xwClear();propM.forEach(g=>scene.remove(g));propM.clear();propList=[]}
 function propTick(dt,light){
   if(!cur)return;
   propScanT-=dt;
   if(propScanT<=0){
-    propScanT=.5;propScan();
+    propScanT=.5;propScan();try{xwSync()}catch(e){}
     const want=new Set();
     for(const e of propList){
       const key=e[0]+','+e[1]+','+e[2]+','+e[3];want.add(key);
@@ -4280,7 +4321,7 @@ function breedTick(){
   }
 }
 function updateMobs(dt,light){
-  tintMobs(light);PMAT.color.setScalar(light);
+  tintMobs(light);PMAT.color.setScalar(light);XWMAT.color.setRGB(.78*light,.43*light,.16*light);
   const lim=(RD*CS)*(RD*CS);
   const conv=[];
   for(const m of mobs){
