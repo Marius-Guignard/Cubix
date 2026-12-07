@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796655648943;window.__cubixRun=function(){
+window.__cubixBuild=1796656087179;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -2450,6 +2450,11 @@ function doAction0(button,first){
     const id=HOTBAR[sel];if(!id)return;
     if(id===METROID){if(first)placeTrainAt(h);return}
     if(id>=1000){if(first&&creative)spawnAtHit(id);return}
+    if(id===ELWIRE&&ELWS[get(h.x,h.y,h.z)]){
+      if(first){const w=ELWS[get(h.x,h.y,h.z)];
+        if(w[1]!==15){if(!creative){if(!(bag[id]>0))return;bag[id]--;refreshSlots()}setBlock(h.x,h.y,h.z,ELWV[w[0]][15])}
+        else{nameEl.textContent='Ce bloc a déjà tous ses fils';nameTimer=1.4}}
+      return}
     const tx=h.x+h.nx,ty=h.y+h.ny,tz=h.z+h.nz;
     const t=get(tx,ty,tz);
     if(ty>=0&&ty<H&&(t===0||ISW[t]||LV[t])&&!hitsPlayer(tx,ty,tz)){
@@ -3160,7 +3165,7 @@ function wireRefresh(x,y,z){
   try{
     const ps=[[x,y,z]].concat(ELN.map(d=>[x+d[0],y+d[1],z+d[2]]));
     for(const p of ps){
-      const b=get(p[0],p[1],p[2]),w=ELWS[b];if(!w)continue;
+      const b=get(p[0],p[1],p[2]),w=ELWS[b];if(!w)continue;if(w[1]===15)continue;
       const mk=wireMaskAt(w[0],p[0],p[1],p[2]);
       if(mk&&mk!==w[1])setBlock(p[0],p[1],p[2],ELWV[w[0]][mk]);
     }
