@@ -9,40 +9,26 @@
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{min-height:100%}
-body{font-family:"Open Sans","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:#8ecbe8;color:#000;display:flex;flex-direction:column;min-height:100vh}
-.hero{position:relative;padding:34px 20px 64px;text-align:center;overflow:hidden;
-background:linear-gradient(#7dc0ea 0%,#a9dcf2 70%,#c9ecf8 100%)}
-.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:44px;
-background:
- linear-gradient(#5bb04a 0 14px,#46963a 14px 18px,transparent 18px),
- repeating-linear-gradient(90deg,#7a5230 0 40px,#6b4528 40px 80px);
-background-size:100% 18px,100% 100%;background-repeat:no-repeat;
-background-position:0 0,0 18px;
-}
-.hero::after{background:
- linear-gradient(#5bb04a 0 16px,#3f8a34 16px 20px,transparent 20px) 0 0/100% 100% no-repeat,
- repeating-linear-gradient(90deg,#7a5230 0 44px,#6b4528 44px 88px)}
-.cloud{position:absolute;background:#fff;opacity:.85;height:26px;border-radius:3px;box-shadow:26px -14px 0 #fff,52px 0 0 #fff}
-.c1{width:64px;top:30px;left:6%}.c2{width:90px;top:90px;right:10%}.c3{width:50px;top:150px;left:22%;opacity:.6}
+body{font-family:"Open Sans","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:radial-gradient(1200px 600px at 50% -10%,#1d3a7a 0%,transparent 60%),#0b1020;color:#e8ecf8;display:flex;flex-direction:column;min-height:100vh}
+.hero{position:relative;padding:44px 20px 20px;text-align:center}
 .hero>*{position:relative;z-index:1}
-.logo{width:76px;height:76px;border-radius:18px;margin-bottom:6px;box-shadow:0 6px 20px #0003}
+.logo{width:96px;height:96px;border-radius:22px;margin-bottom:10px;box-shadow:0 10px 30px #0008}
 h1{font-weight:300;font-size:clamp(34px,6vw,56px);margin-bottom:12px}
 .hero p{font-weight:700;font-size:clamp(17px,2.6vw,28px);line-height:1.3;max-width:980px;margin:0 auto 6px}
 .btns{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(24px,8vw,120px);flex-wrap:wrap;padding:48px 20px 60px}
 .btn{font-size:clamp(28px,5vw,54px);font-weight:300;color:#000;text-decoration:none;padding:6px 14px;border-radius:12px;
 transition:transform .12s,filter .12s;display:inline-block}
 .btn:hover{transform:translateY(-3px);filter:brightness(1.08)}
-.install{background:#5271ff}
+.install{background:#5271ff;color:#fff}
 .play{background:#7ed957}
-.sub{display:block;text-align:center;font-size:13px;color:#2b4a63;margin-top:8px}
+.sub{display:block;text-align:center;font-size:13px;color:#8f9dc4;margin-top:8px}
 .col{text-align:center}
-footer{text-align:center;font-size:13px;color:#2b4a63;padding:0 0 26px}
-footer a{color:#1b3f93}
+footer{text-align:center;font-size:13px;color:#8f9dc4;padding:0 0 26px}
+footer a{color:#8fb2ff}
 </style>
 </head>
 <body>
 <div class="hero">
-  <i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i>
   <img class="logo" src="icon.png" alt="Cubix">
   <h1>Bienvenue sur Cubix</h1>
   <p>Un jeu de création en voxels, bac à sable inspiré de Luanti, avec quelques fonctionnalités en plus.</p>

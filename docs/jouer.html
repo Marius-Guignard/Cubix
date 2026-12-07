@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796641436;window.__cubixRun=function(){
+window.__cubixBuild=1796648311070;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -169,7 +169,8 @@ function paint(i,fn){
 }
 const j=k=>(R()-.5)*k;
 paint(0,()=>{const v=j(32);return[96+v,160+v,58+v*.5]});
-paint(1,(x,y)=>{if(y<3||(y<4&&R()<.5)){const v=j(28);return[96+v,160+v,58+v*.5]}const v=j(26);return[134+v,96+v,67+v]});
+const gF=mulberry(4242),gD=[];for(let x=0;x<16;x++){gD.push(4+(gF()<.55?1:0)+(gF()<.2?1:0)+(gF()<.12?1:0))}
+paint(1,(x,y)=>{if(y<gD[x]){const v=j(28);return[96+v,160+v,58+v*.5]}const v=j(26);const d=R()<.08?-22:0;return[134+v+d,96+v+d,67+v+d]});
 paint(2,()=>{const v=j(26);const d=R()<.06?-25:0;return[134+v+d,96+v+d,67+v+d]});
 paint(3,()=>{const v=j(30);return[122+v,122+v,124+v]});
 paint(4,()=>{const v=j(16);return[218+v,206+v,150+v]});
