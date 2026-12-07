@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796655228941;window.__cubixRun=function(){
+window.__cubixBuild=1796655648943;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -3179,6 +3179,13 @@ function elecUpdate(x0,y0,z0){
     const K=(x,y,z)=>x+','+y+','+z;
     const seed=(x,y,z)=>{const b=get(x,y,z);if(isC(b)&&!comp.has(K(x,y,z))){comp.set(K(x,y,z),[x,y,z]);q.push([x,y,z])}if(isG(b))cons.set(K(x,y,z),[x,y,z]);if(b===ELPB&&isG(get(x,y+1,z)))cons.set(K(x,y+1,z),[x,y+1,z])};
     seed(x0,y0,z0);ELN.forEach(d=>seed(x0+d[0],y0+d[1],z0+d[2]));if(get(x0,y0-1,z0)===ELPB)ELN.forEach(d=>seed(x0+d[0],y0-1+d[1],z0+d[2]));
+    {const q0=Array.from(cons.values());
+     for(let i=0;i<q0.length&&cons.size<2000;i++){const p=q0[i];
+       const nb=ELN.map(d=>[p[0]+d[0],p[1]+d[1],p[2]+d[2]]);
+       if(get(p[0],p[1]-1,p[2])===ELPB)ELN.forEach(d=>nb.push([p[0]+d[0],p[1]-1+d[1],p[2]+d[2]]));
+       for(const n of nb){const bb=get(n[0],n[1],n[2]);
+         if(isC(bb)){seed(n[0],n[1],n[2])}
+         else if(isG(bb)&&!cons.has(K(n[0],n[1],n[2]))){cons.set(K(n[0],n[1],n[2]),n);q0.push(n)}}}}
     while(q.length&&comp.size<3000){
       const p=q.pop();
       for(const d of ELN){const x=p[0]+d[0],y=p[1]+d[1],z=p[2]+d[2],b=get(x,y,z);
@@ -3196,11 +3203,19 @@ function elecUpdate(x0,y0,z0){
         const b=get(x,y,z);if(b===ELSWOFF)continue;
         on.add(k);q2.push([x,y,z]);}
     }
-    cons.forEach(p=>{
+    // les appareils collés entre eux se transmettent le courant
+    {const q3=Array.from(cons.values());
+     for(let i=0;i<q3.length&&cons.size<2000;i++){const p=q3[i];for(const d of ELN){const x=p[0]+d[0],y=p[1]+d[1],z=p[2]+d[2];if(isG(get(x,y,z))&&!cons.has(K(x,y,z))){const n=[x,y,z];cons.set(K(x,y,z),n);q3.push(n)}}}}
+    const pws=new Set(),q4=[];
+    cons.forEach((p,k)=>{
       let pw=false;
       for(const d of ELN){if(on.has(K(p[0]+d[0],p[1]+d[1],p[2]+d[2]))){pw=true;break}}
       if(!pw&&get(p[0],p[1]-1,p[2])===ELPB)for(const d of ELN){if(on.has(K(p[0]+d[0],p[1]-1+d[1],p[2]+d[2]))){pw=true;break}}
-      const b=get(p[0],p[1],p[2]),base=ELPR[b]!==undefined?ELPR[b]:b,want=pw?ELP[base]:base;
+      if(pw){pws.add(k);q4.push(p)}
+    });
+    while(q4.length){const p=q4.pop();for(const d of ELN){const x=p[0]+d[0],y=p[1]+d[1],z=p[2]+d[2],k=K(x,y,z);if(cons.has(k)&&!pws.has(k)){pws.add(k);q4.push([x,y,z])}}}
+    cons.forEach((p,k)=>{
+      const b=get(p[0],p[1],p[2]),base=ELPR[b]!==undefined?ELPR[b]:b,want=pws.has(k)?ELP[base]:base;
       if(b!==want)setBlock(p[0],p[1],p[2],want);
     });
   }catch(e){}
