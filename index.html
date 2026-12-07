@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796653014694;window.__cubixRun=function(){
+window.__cubixBuild=1796653282981;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1126,7 +1126,7 @@ let FIREID=0;
 }
 /* --- électricité --- */
 INV['Électricité']=[];
-const ELEC={};let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
+const ELEC={},ELP={},ELPR={};let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
 {
   const S=solidT,cu=S([200,110,40]),cu2=S([150,80,28]),wh=S([238,238,232]),dk=S([40,40,44]),gy=S([150,154,160]),rd=S([210,50,40]),gn=S([70,190,80]);
   // fil : croix de câble
@@ -1149,9 +1149,27 @@ const ELEC={};let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
     MODELS[ELGOFF]=mk(false);delete EMIT[ELGOFF];
     ELGON=regStage('Guirlande lumineuse (allumée)',DEF[ELGOFF].t,mk(true));EMIT[ELGON]=.85;ITEMOF[ELGON]=ELGOFF;
     ELEC[ELGOFF]=2;ELEC[ELGON]=2;
+    ELP[ELGOFF]=ELGON;ELPR[ELGON]=ELGOFF;
+  }
+  // lanterne : éteinte / allumée
+  const LAN=NAMES.indexOf('Lanterne');
+  if(LAN>0){
+    const lb=S([62,58,50]),lc=S([40,40,46]),old=MODELS[LAN];
+    const on=regStage('Lanterne (allumée)',DEF[LAN].t,old);DEF[on]={t:DEF[LAN].t,b:DEF[LAN].b,s:DEF[LAN].s};
+    MODELS[LAN]=[[4,0,4,12,10,12,lb],[3,10,3,13,12,13,lc],[5,12,5,11,14,11,lc],[7,14,7,9,16,9,lc]];
+    delete EMIT[LAN];EMIT[on]=.95;ITEMOF[on]=LAN;ELEC[LAN]=2;ELEC[on]=2;ELP[LAN]=on;ELPR[on]=LAN;
+  }
+  // lampe à plafond
+  {
+    const sh=S([240,236,225]),shd=S([200,196,185]),cd=S([40,40,44]),bf=S([90,88,70]),bn=S([255,240,170]);
+    const ic=on=>sprite((x,y)=>{if(y<=2&&x>=7&&x<=8)return[40,40,44,255];if(y>=3&&y<=7){const w=2+(y-3)*2;if(x>=8-w&&x<8+w)return on?[250,240,200,255]:[200,196,185,255]}if(y>=8&&y<=9&&x>=6&&x<=9)return on?[255,240,170,255]:[110,108,90,255];return null});
+    const mod=on=>[[7.4,12,7.4,8.6,16,8.6,cd],[5,10,5,11,12,11,shd],[3,6,3,13,10,13,sh],[6,5.5,6,10,6,10,sh],[6,5,6,10,6,10,on?bn:bf],[6.5,6,6.5,9.5,9,9.5,on?bn:bf]];
+    const off=regPlant('Électricité','Lampe à plafond',ic(false),mod(false));
+    const on=regStage('Lampe à plafond (allumée)',ic(true),mod(true));
+    EMIT[on]=1;ITEMOF[on]=off;ELEC[off]=2;ELEC[on]=2;ELP[off]=on;ELPR[on]=off;
   }
   const ins=(c,i)=>{if(i>0&&!INV[c].includes(i))INV[c].push(i)};
-  [ELWIRE,ELSOCK,ELSWON].forEach(i=>ins('Électricité',i));ins('Électricité',ELGOFF);
+  [ELWIRE,ELSOCK,ELSWON].forEach(i=>ins('Électricité',i));ins('Électricité',ELGOFF);ins('Électricité',LAN);
 }
 const PROPT=newTile(()=>[0,0,0,0]);
 const SOIL=new Uint8Array(2048);[1,2,ID('Podzol'),ID('Mycélium'),ID('Terre grossière'),ID('Terre labourée'),ID('Argile')].forEach(i=>{if(i>0)SOIL[i]=1});
@@ -3075,7 +3093,7 @@ function elecUpdate(x0,y0,z0){
   if(elecBusy)return;elecBusy=true;
   try{
     const isC=b=>b===ELWIRE||b===ELSOCK||b===ELSWON||b===ELSWOFF;
-    const isG=b=>b===ELGOFF||b===ELGON;
+    const isG=b=>ELP[b]!==undefined||ELPR[b]!==undefined;
     const comp=new Map(),cons=new Map(),q=[];
     const K=(x,y,z)=>x+','+y+','+z;
     const seed=(x,y,z)=>{const b=get(x,y,z);if(isC(b)&&!comp.has(K(x,y,z))){comp.set(K(x,y,z),[x,y,z]);q.push([x,y,z])}if(isG(b))cons.set(K(x,y,z),[x,y,z])};
@@ -3099,7 +3117,7 @@ function elecUpdate(x0,y0,z0){
     cons.forEach(p=>{
       let pw=false;
       for(const d of ELN){if(on.has(K(p[0]+d[0],p[1]+d[1],p[2]+d[2]))){pw=true;break}}
-      const b=get(p[0],p[1],p[2]),want=pw?ELGON:ELGOFF;
+      const b=get(p[0],p[1],p[2]),base=ELPR[b]!==undefined?ELPR[b]:b,want=pw?ELP[base]:base;
       if(b!==want)setBlock(p[0],p[1],p[2],want);
     });
   }catch(e){}
