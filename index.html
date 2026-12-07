@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796654608121;window.__cubixRun=function(){
+window.__cubixBuild=1796654963948;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1126,21 +1126,34 @@ let FIREID=0;
 }
 /* --- électricité --- */
 INV['Électricité']=[];
-const ELEC={},ELP={},ELPR={};let ELWV=[],ELPB=0,ELGF=[];let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
+const ELEC={},ELP={},ELPR={};let ELWS={},ELWA={},ELWV=[],ELPB=0,ELGF=[];let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
 {
   const S=solidT,cu=S([200,110,40]),cu2=S([150,80,28]),wh=S([238,238,232]),dk=S([40,40,44]),gy=S([150,154,160]),rd=S([210,50,40]),gn=S([70,190,80]);
   // fil : croix de câble
   const wi=sprite((x,y)=>{if(y>=7&&y<=8&&x>=1&&x<=14)return[200,110,40,255];if(x>=7&&x<=8&&y>=1&&y<=14)return[170,90,30,255];return null});
-  const wbx=(ax,lo,al)=>{ // segment fin collé à une face : ax = axe normal, al = 0/1 choix de l'axe du segment
-    const a0=lo?0:15.5,a1=lo?.5:16,o=[0,1,2].filter(i=>i!==ax);
-    const q=[0,0,0,0,0,0,cu];q[ax]=a0;q[ax+3]=a1;
-    const L=o[al],W=o[1-al];q[L]=0;q[L+3]=16;q[W]=7.25;q[W+3]=8.75;return[q]};
-  ELWV=[];
-  [[1,true],[1,false],[0,true],[0,false],[2,true],[2,false]].forEach((o,i)=>{[0,1].forEach(al=>{
-    const v=(i===0&&al===0)?regPlant('Électricité','Fil électrique',wi,wbx(o[0],o[1],al)):regStage('Fil électrique ('+i+'.'+al+')',wi,wbx(o[0],o[1],al));
-    if(v!==ELWV[0]&&ELWV.length)ITEMOF[v]=ELWV[0];ELWV.push(v)})});
-  ELWIRE=ELWV[0];
-  ELWV.forEach(v=>ELEC[v]=1);
+  // fil : segments fins qui se prolongent vers les voisins (masque : +o0, -o0, +o1, -o1)
+  const wbm=(ax,lo,mask)=>{
+    const a0=lo?0:15.5,a1=lo?.5:16,o=[0,1,2].filter(i=>i!==ax),r=[];
+    const mk=(u0,u1,v0,v1)=>{const q=[0,0,0,0,0,0,cu];q[ax]=a0;q[ax+3]=a1;q[o[0]]=u0;q[o[0]+3]=u1;q[o[1]]=v0;q[o[1]+3]=v1;return q};
+    if(mask&1)r.push(mk(7.25,16,7.25,8.75));
+    if(mask&2)r.push(mk(0,8.75,7.25,8.75));
+    if(mask&4)r.push(mk(7.25,8.75,7.25,16));
+    if(mask&8)r.push(mk(7.25,8.75,0,8.75));
+    if(!r.length)r.push(mk(7,9,7,9));
+    return r};
+  ELWV=[];ELWS={};
+  [[1,true],[1,false],[0,true],[0,false],[2,true],[2,false]].forEach((o,i)=>{
+    ELWV[i]=[];
+    for(let mk=0;mk<16;mk++){
+      const bx=wbm(o[0],o[1],mk);
+      const v=(i===0&&mk===3)?regPlant('Électricité','Fil électrique',wi,bx):regStage('Fil électrique ('+i+'.'+mk+')',wi,bx);
+      ELWV[i][mk]=v;ELWS[v]=[i,mk];ELEC[v]=1;
+      ELWA[v]=(mk&3)?[0,1,2].filter(q=>q!==(i<2?1:i<4?0:2))[0]:[0,1,2].filter(q=>q!==(i<2?1:i<4?0:2))[1];
+    }
+  });
+  ELWIRE=ELWV[0][3];
+  ELWV.flat().forEach(v=>{if(v!==ELWIRE)ITEMOF[v]=ELWIRE});
+
   // prise
   const pi=sprite((x,y)=>{if(x>=3&&x<=12&&y>=2&&y<=13)return(x>=5&&x<=6||x>=9&&x<=10)&&y>=6&&y<=8?[40,40,44,255]:[238,238,232,255];return null});
   ELSOCK=regPlant('Électricité','Prise de courant',pi,[[3,2,3,13,14,13,wh],[5,11,5,6,13,5.4,dk],[10,11,5,11,13,5.4,dk],[5,11,10.6,6,13,11,dk],[10,11,10.6,11,13,11,dk],[7.5,14,7.5,8.5,14.5,8.5,rd]]);
@@ -1661,6 +1674,7 @@ function setBlock(x,y,z,b,noSave){
   if(PROPB[b]||PROPB[old])ch.pr=null;
   if(GROW[b])plants.add(x+','+y+','+z);
   if(!noSave){const k=cx+','+cz;(cur.edits[k]||(cur.edits[k]={}))[li]=b;needSave=true}
+  if((ELEC[b]||ELEC[old])&&!noSave)wireRefresh(x,y,z);
   if((ELEC[b]||ELEC[old])&&!elecBusy&&!noSave)elecUpdate(x,y,z);
   if(LV[old]||LV[b]||ISW[old]||ISW[b]||ISW[get(x+1,y,z)]||ISW[get(x-1,y,z)]||ISW[get(x,y+1,z)]||ISW[get(x,y-1,z)]||ISW[get(x,y,z+1)]||ISW[get(x,y,z-1)])wake(x,y,z);
   dirty.add(ch);
@@ -2443,17 +2457,19 @@ function doAction0(button,first){
       if(!creative){if(!(bag[id]>0))return;bag[id]--;refreshSlots()}
       if(TOPOF[id]){const t2=get(tx,ty+1,tz);if(ty+1<H&&(t2===0||ISW[t2])){setBlock(tx,ty,tz,id);setBlock(tx,ty+1,tz,TOPOF[id])}else if(!creative){bag[id]++;refreshSlots()}return}
       let pid=id;
-      if(id===ELGOFF&&h.ny>0){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);pid=ELGF[Math.abs(fx)>Math.abs(fz)?1:0]}
+      if(id===ELGOFF&&h.ny>0){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let k=Math.abs(fx)>Math.abs(fz)?1:0;
+        for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){const wa=ELWA[get(tx+d[0],ty,tz+d[1])];if(wa===0||wa===2){k=wa===2?1:0;break}}
+        pid=ELGF[k]}
       if(id===ELWIRE){
         const sf=h.ny>0?0:h.ny<0?1:h.nx>0?2:h.nx<0?3:h.nz>0?4:5;
-        const ax=sf<2?1:sf<4?0:2,oa=[0,1,2].filter(i=>i!==ax);
-        const nb=b2=>ELEC[b2]===1||ELEC[b2]===2;
-        const dv=[[1,0,0],[0,1,0],[0,0,1]];
-        let al=-1;
-        for(let k=0;k<2&&al<0;k++){const d=dv[oa[k]];if(nb(get(tx+d[0],ty+d[1],tz+d[2]))||nb(get(tx-d[0],ty-d[1],tz-d[2])))al=k}
-        if(al<0){if(sf<2){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);const alongX=Math.abs(fx)>Math.abs(fz);al=oa[0]===0?(alongX?0:1):0}else al=oa.indexOf(1)}
-        if(keys['ShiftLeft']||keys['ShiftRight'])al=1-al;
-        pid=ELWV[sf*2+al];
+        let mk=wireMaskAt(sf,tx,ty,tz);
+        if(!mk){
+          const ax=sf<2?1:sf<4?0:2,oa=[0,1,2].filter(i=>i!==ax);let al=0;
+          if(sf<2){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);const alongX=Math.abs(fx)>Math.abs(fz);al=alongX?(oa[0]===0?0:1):(oa[0]===0?1:0)}else al=oa.indexOf(1);
+          if(keys['ShiftLeft']||keys['ShiftRight'])al=1-al;
+          mk=al?12:3;
+        }
+        pid=ELWV[sf][mk];
       }
       if(STAIRV[id]){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);pid=STAIRV[id][Math.abs(fx)>Math.abs(fz)?(fx>0?1:2):(fz>0?3:0)]}
       if(BEDV[id]){
@@ -3127,6 +3143,30 @@ function msTick(dt){
   }
 }
 
+// ===== FILS : connexion visuelle =====
+let wireBusy=false;
+const WDIR=[[[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]];
+function wireDirs(sf){ // [+o0,-o0,+o1,-o1] selon la face
+  const ax=sf<2?1:sf<4?0:2,oa=[0,1,2].filter(i=>i!==ax),r=[];
+  [[oa[0],1],[oa[0],-1],[oa[1],1],[oa[1],-1]].forEach(q=>{const d=[0,0,0];d[q[0]]=q[1];r.push(d)});return r}
+function wireMaskAt(sf,x,y,z){
+  const ds=wireDirs(sf);let mk=0;
+  ds.forEach((d,i)=>{const e=ELEC[get(x+d[0],y+d[1],z+d[2])];if(e===1||e===2||e===3)mk|=1<<i});
+  if(mk===1||mk===2)mk=3;else if(mk===4||mk===8)mk=12;
+  return mk;
+}
+function wireRefresh(x,y,z){
+  if(wireBusy)return;wireBusy=true;
+  try{
+    const ps=[[x,y,z]].concat(ELN.map(d=>[x+d[0],y+d[1],z+d[2]]));
+    for(const p of ps){
+      const b=get(p[0],p[1],p[2]),w=ELWS[b];if(!w)continue;
+      const mk=wireMaskAt(w[0],p[0],p[1],p[2]);
+      if(mk&&mk!==w[1])setBlock(p[0],p[1],p[2],ELWV[w[0]][mk]);
+    }
+  }catch(e){}
+  wireBusy=false;
+}
 // ===== ÉLECTRICITÉ =====
 let elecBusy=false;
 const ELN=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
