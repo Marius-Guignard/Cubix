@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796654389240;window.__cubixRun=function(){
+window.__cubixBuild=1796654608121;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1131,14 +1131,15 @@ const ELEC={},ELP={},ELPR={};let ELWV=[],ELPB=0,ELGF=[];let ELSOCK=0,ELWIRE=0,EL
   const S=solidT,cu=S([200,110,40]),cu2=S([150,80,28]),wh=S([238,238,232]),dk=S([40,40,44]),gy=S([150,154,160]),rd=S([210,50,40]),gn=S([70,190,80]);
   // fil : croix de câble
   const wi=sprite((x,y)=>{if(y>=7&&y<=8&&x>=1&&x<=14)return[200,110,40,255];if(x>=7&&x<=8&&y>=1&&y<=14)return[170,90,30,255];return null});
-  const wT=[.5,1.5,7.25,8.75];
-  const wbx=(ax,lo)=>{ // plaque fine collée à une face : ax 0=x,1=y,2=z ; lo vrai = côté 0
-    const a0=lo?0:15.5,a1=lo?.5:16,r=[];
-    const mk=(u0,u1,v0,v1)=>{const q=[0,0,0,0,0,0];const o=[0,1,2].filter(i=>i!==ax);q[ax]=a0;q[ax+3]=a1;q[o[0]]=u0;q[o[0]+3]=u1;q[o[1]]=v0;q[o[1]+3]=v1;q[6]=cu;return q};
-    r.push(mk(0,16,7.25,8.75),mk(7.25,8.75,0,16));return r};
-  ELWIRE=regPlant('Électricité','Fil électrique',wi,wbx(1,true));
-  ELWV=[ELWIRE];
-  [[1,false],[0,true],[0,false],[2,true],[2,false]].forEach((o,i)=>{const v=regStage('Fil électrique ('+(i+1)+')',wi,wbx(o[0],o[1]));ITEMOF[v]=ELWIRE;ELWV.push(v)});
+  const wbx=(ax,lo,al)=>{ // segment fin collé à une face : ax = axe normal, al = 0/1 choix de l'axe du segment
+    const a0=lo?0:15.5,a1=lo?.5:16,o=[0,1,2].filter(i=>i!==ax);
+    const q=[0,0,0,0,0,0,cu];q[ax]=a0;q[ax+3]=a1;
+    const L=o[al],W=o[1-al];q[L]=0;q[L+3]=16;q[W]=7.25;q[W+3]=8.75;return[q]};
+  ELWV=[];
+  [[1,true],[1,false],[0,true],[0,false],[2,true],[2,false]].forEach((o,i)=>{[0,1].forEach(al=>{
+    const v=(i===0&&al===0)?regPlant('Électricité','Fil électrique',wi,wbx(o[0],o[1],al)):regStage('Fil électrique ('+i+'.'+al+')',wi,wbx(o[0],o[1],al));
+    if(v!==ELWV[0]&&ELWV.length)ITEMOF[v]=ELWV[0];ELWV.push(v)})});
+  ELWIRE=ELWV[0];
   ELWV.forEach(v=>ELEC[v]=1);
   // prise
   const pi=sprite((x,y)=>{if(x>=3&&x<=12&&y>=2&&y<=13)return(x>=5&&x<=6||x>=9&&x<=10)&&y>=6&&y<=8?[40,40,44,255]:[238,238,232,255];return null});
@@ -2443,7 +2444,17 @@ function doAction0(button,first){
       if(TOPOF[id]){const t2=get(tx,ty+1,tz);if(ty+1<H&&(t2===0||ISW[t2])){setBlock(tx,ty,tz,id);setBlock(tx,ty+1,tz,TOPOF[id])}else if(!creative){bag[id]++;refreshSlots()}return}
       let pid=id;
       if(id===ELGOFF&&h.ny>0){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);pid=ELGF[Math.abs(fx)>Math.abs(fz)?1:0]}
-      if(id===ELWIRE){pid=ELWV[h.ny>0?0:h.ny<0?1:h.nx>0?2:h.nx<0?3:h.nz>0?4:5]}
+      if(id===ELWIRE){
+        const sf=h.ny>0?0:h.ny<0?1:h.nx>0?2:h.nx<0?3:h.nz>0?4:5;
+        const ax=sf<2?1:sf<4?0:2,oa=[0,1,2].filter(i=>i!==ax);
+        const nb=b2=>ELEC[b2]===1||ELEC[b2]===2;
+        const dv=[[1,0,0],[0,1,0],[0,0,1]];
+        let al=-1;
+        for(let k=0;k<2&&al<0;k++){const d=dv[oa[k]];if(nb(get(tx+d[0],ty+d[1],tz+d[2]))||nb(get(tx-d[0],ty-d[1],tz-d[2])))al=k}
+        if(al<0){if(sf<2){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);const alongX=Math.abs(fx)>Math.abs(fz);al=oa[0]===0?(alongX?0:1):0}else al=oa.indexOf(1)}
+        if(keys['ShiftLeft']||keys['ShiftRight'])al=1-al;
+        pid=ELWV[sf*2+al];
+      }
       if(STAIRV[id]){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);pid=STAIRV[id][Math.abs(fx)>Math.abs(fz)?(fx>0?1:2):(fz>0?3:0)]}
       if(BEDV[id]){
         const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),k=Math.abs(fx)>Math.abs(fz)?(fx>0?2:1):(fz>0?0:3),dv=BEDDIR[k];
