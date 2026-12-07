@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796650204570;window.__cubixRun=function(){
+window.__cubixBuild=1796653014694;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1124,6 +1124,36 @@ let FIREID=0;
   if(!INV['Lumière'].includes(id))INV['Lumière'].push(id);
   if(!INV['Décoration'].includes(id))INV['Décoration'].push(id);
 }
+/* --- électricité --- */
+INV['Électricité']=[];
+const ELEC={};let ELSOCK=0,ELWIRE=0,ELSWON=0,ELSWOFF=0,ELGOFF=0,ELGON=0;
+{
+  const S=solidT,cu=S([200,110,40]),cu2=S([150,80,28]),wh=S([238,238,232]),dk=S([40,40,44]),gy=S([150,154,160]),rd=S([210,50,40]),gn=S([70,190,80]);
+  // fil : croix de câble
+  const wi=sprite((x,y)=>{if(y>=7&&y<=8&&x>=1&&x<=14)return[200,110,40,255];if(x>=7&&x<=8&&y>=1&&y<=14)return[170,90,30,255];return null});
+  ELWIRE=regPlant('Électricité','Fil électrique',wi,[[6,6,6,10,10,10,cu],[6,6,0,10,10,6,cu2],[6,6,10,10,10,16,cu2],[0,6,6,6,10,10,cu2],[10,6,6,16,10,10,cu2],[6,10,6,10,16,10,cu2],[6,0,6,10,6,10,cu2]]);
+  // prise
+  const pi=sprite((x,y)=>{if(x>=3&&x<=12&&y>=2&&y<=13)return(x>=5&&x<=6||x>=9&&x<=10)&&y>=6&&y<=8?[40,40,44,255]:[238,238,232,255];return null});
+  ELSOCK=regPlant('Électricité','Prise de courant',pi,[[3,2,3,13,14,13,wh],[5,11,5,6,13,5.4,dk],[10,11,5,11,13,5.4,dk],[5,11,10.6,6,13,11,dk],[10,11,10.6,11,13,11,dk],[7.5,14,7.5,8.5,14.5,8.5,rd]]);
+  // interrupteur
+  const swi=(on)=>sprite((x,y)=>{if(y>=11&&y<=14&&x>=3&&x<=12)return[238,238,232,255];if(x>=7&&x<=8&&y>=(on?3:7)&&y<=10)return on?[70,200,80,255]:[210,60,50,255];return null});
+  ELSWON=regPlant('Électricité','Interrupteur',swi(true),[[2,0,2,14,3,14,wh],[6,3,6,10,5,10,gy],[7,5,7,9,11,9,gn],[7,10.5,7,9,11.2,9,gn]]);
+  ELSWOFF=regStage('Interrupteur (coupé)',swi(false),[[2,0,2,14,3,14,wh],[6,3,6,10,5,10,gy],[7,5,7,9,8,9,rd]]);
+  ITEMOF[ELSWOFF]=ELSWON;
+  [ELWIRE,ELSOCK,ELSWON,ELSWOFF].forEach(i=>ELEC[i]=1);
+  // guirlande : éteinte / allumée
+  ELGOFF=NAMES.indexOf('Guirlande lumineuse');
+  if(ELGOFF>0){
+    const mk=on=>{const f=on?1:.35,c=a=>S(a.map(v=>Math.round(v*f)));return[[0,14,7.5,16,15,8.5,blk0],[1,12,7,3,14,9,c([255,90,90])],[4,12,7,6,14,9,c([255,220,90])],[7,12,7,9,14,9,c([90,200,255])],[10,12,7,12,14,9,c([120,255,120])],[13,12,7,15,14,9,c([255,130,220])]]};
+    const blk0=S([30,30,34]);
+    MODELS[ELGOFF]=mk(false);delete EMIT[ELGOFF];
+    ELGON=regStage('Guirlande lumineuse (allumée)',DEF[ELGOFF].t,mk(true));EMIT[ELGON]=.85;ITEMOF[ELGON]=ELGOFF;
+    ELEC[ELGOFF]=2;ELEC[ELGON]=2;
+  }
+  const ins=(c,i)=>{if(i>0&&!INV[c].includes(i))INV[c].push(i)};
+  [ELWIRE,ELSOCK,ELSWON].forEach(i=>ins('Électricité',i));ins('Électricité',ELGOFF);
+}
+const PROPT=newTile(()=>[0,0,0,0]);
 const SOIL=new Uint8Array(2048);[1,2,ID('Podzol'),ID('Mycélium'),ID('Terre grossière'),ID('Terre labourée'),ID('Argile')].forEach(i=>{if(i>0)SOIL[i]=1});
 const BAMBOOSOIL=new Uint8Array(2048);for(let i=0;i<2048;i++)BAMBOOSOIL[i]=SOIL[i];BAMBOOSOIL[4]=1;BAMBOOSOIL[13]=1;
 INV['Fleurs']=INV['Fleurs'];
@@ -1581,8 +1611,10 @@ function setBlock(x,y,z,b,noSave){
     for(let a=-1;a<=1;a++)for(let c2=-1;c2<=1;c2++){const o=chunkMap.get(ckey(cx+a,cz+c2));if(o){near.push(o);if(chunkEmitters(o).length)hasE=true}}
     if(hasE)near.forEach(o=>dirty.add(o));
   }
+  if(PROPB[b]||PROPB[old])ch.pr=null;
   if(GROW[b])plants.add(x+','+y+','+z);
   if(!noSave){const k=cx+','+cz;(cur.edits[k]||(cur.edits[k]={}))[li]=b;needSave=true}
+  if((ELEC[b]||ELEC[old])&&!elecBusy&&!noSave)elecUpdate(x,y,z);
   if(LV[old]||LV[b]||ISW[old]||ISW[b]||ISW[get(x+1,y,z)]||ISW[get(x-1,y,z)]||ISW[get(x,y+1,z)]||ISW[get(x,y-1,z)]||ISW[get(x,y,z+1)]||ISW[get(x,y,z-1)])wake(x,y,z);
   dirty.add(ch);
   const lx=x&15,lz=z&15;
@@ -1925,6 +1957,7 @@ function drawIcon(c,id){
   const cx=c.getContext('2d');cx.imageSmoothingEnabled=false;cx.clearRect(0,0,c.width,c.height);
   if(!id)return;
   if(id>=1000){const sp=SPBYID[id];cx.textAlign='center';cx.textBaseline='middle';cx.font=Math.floor(c.width*.78)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';cx.fillText(sp?sp.e:'?',c.width/2,c.height/2+1);return}
+  if(FOODE[id]){cx.textAlign='center';cx.textBaseline='middle';cx.font=Math.floor(c.width*.78)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';cx.fillText(FOODE[id],c.width/2,c.height/2+1);return}
   const tt=(id===1)?0:DEF[id].s;
   cx.drawImage(atlas,(tt%TW)*TS,Math.floor(tt/TW)*TS,TS,TS,0,0,c.width,c.height);
 }
@@ -2352,7 +2385,7 @@ function doAction0(button,first){
   }
   else if(button===1){if(creative){let g2=get(h.x,h.y,h.z);if(ITEMOF[g2])g2=ITEMOF[g2];if(BASEOF[g2])g2=BASEOF[g2];setSlot(sel,g2)}}
   else if(button===2){
-    {const hb=get(h.x,h.y,h.z);if(SIGNK[hb]!==undefined){if(first)openSign(h.x,h.y,h.z,SIGNK[hb]);return}if(hb===SPKID){if(first)openSpeaker(h.x,h.y,h.z);return}}
+    {const hb=get(h.x,h.y,h.z);if((hb===ELSWON||hb===ELSWOFF)&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first)elecToggle(h.x,h.y,h.z);return}if(SIGNK[hb]!==undefined){if(first)openSign(h.x,h.y,h.z,SIGNK[hb]);return}if(hb===SPKID){if(first)openSpeaker(h.x,h.y,h.z);return}}
     const id=HOTBAR[sel];if(!id)return;
     if(id===METROID){if(first)placeTrainAt(h);return}
     if(id>=1000){if(first&&creative)spawnAtHit(id);return}
@@ -3035,6 +3068,119 @@ function msTick(dt){
   }
 }
 
+// ===== ÉLECTRICITÉ =====
+let elecBusy=false;
+const ELN=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+function elecUpdate(x0,y0,z0){
+  if(elecBusy)return;elecBusy=true;
+  try{
+    const isC=b=>b===ELWIRE||b===ELSOCK||b===ELSWON||b===ELSWOFF;
+    const isG=b=>b===ELGOFF||b===ELGON;
+    const comp=new Map(),cons=new Map(),q=[];
+    const K=(x,y,z)=>x+','+y+','+z;
+    const seed=(x,y,z)=>{const b=get(x,y,z);if(isC(b)&&!comp.has(K(x,y,z))){comp.set(K(x,y,z),[x,y,z]);q.push([x,y,z])}if(isG(b))cons.set(K(x,y,z),[x,y,z])};
+    seed(x0,y0,z0);ELN.forEach(d=>seed(x0+d[0],y0+d[1],z0+d[2]));
+    while(q.length&&comp.size<3000){
+      const p=q.pop();
+      for(const d of ELN){const x=p[0]+d[0],y=p[1]+d[1],z=p[2]+d[2],b=get(x,y,z);
+        if(isC(b)){const k=K(x,y,z);if(!comp.has(k)){comp.set(k,[x,y,z]);q.push([x,y,z])}}
+        else if(isG(b))cons.set(K(x,y,z),[x,y,z]);}
+    }
+    // propagation depuis les prises
+    const on=new Set(),q2=[];
+    comp.forEach((p,k)=>{if(get(p[0],p[1],p[2])===ELSOCK){on.add(k);q2.push(p)}});
+    while(q2.length){
+      const p=q2.pop();
+      for(const d of ELN){const x=p[0]+d[0],y=p[1]+d[1],z=p[2]+d[2],k=K(x,y,z);
+        if(on.has(k)||!comp.has(k))continue;
+        const b=get(x,y,z);if(b===ELSWOFF)continue;
+        on.add(k);q2.push([x,y,z]);}
+    }
+    cons.forEach(p=>{
+      let pw=false;
+      for(const d of ELN){if(on.has(K(p[0]+d[0],p[1]+d[1],p[2]+d[2]))){pw=true;break}}
+      const b=get(p[0],p[1],p[2]),want=pw?ELGON:ELGOFF;
+      if(b!==want)setBlock(p[0],p[1],p[2],want);
+    });
+  }catch(e){}
+  elecBusy=false;
+}
+function elecToggle(x,y,z){
+  const b=get(x,y,z);
+  setBlock(x,y,z,b===ELSWON?ELSWOFF:ELSWON);
+  nameEl.textContent=b===ELSWON?'Interrupteur : coupé':'Interrupteur : allumé';nameTimer=1.4;
+}
+// ===== FRUITS ET LÉGUMES EN 3D (formes arrondies, pas de pixels) =====
+const PROPB={},propM=new Map(),PROPTPL={};
+let propList=[],propScanT=0;
+const PMAT=new THREE.MeshBasicMaterial({vertexColors:true});
+function shG(g,hex){
+  const c=new THREE.Color(hex),n=g.attributes.normal,cnt=n.count,arr=new Float32Array(cnt*3);
+  for(let i=0;i<cnt;i++){const d=n.getX(i)*-.4+n.getY(i)*.8+n.getZ(i)*.45,sh=.58+.42*Math.max(0,d);arr[i*3]=c.r*sh;arr[i*3+1]=c.g*sh;arr[i*3+2]=c.b*sh}
+  g.setAttribute('color',new THREE.BufferAttribute(arr,3));return g;
+}
+function pSph(hex,r,sx,sy,sz,x,y,z){const mm=new THREE.Mesh(shG(new THREE.SphereGeometry(r,14,10),hex),PMAT);mm.scale.set(sx,sy,sz);mm.position.set(x,y,z);return mm}
+function pCyl(hex,r0,r1,h,x,y,z,rx,rz){const mm=new THREE.Mesh(shG(new THREE.CylinderGeometry(r0,r1,h,10),hex),PMAT);mm.position.set(x,y,z);mm.rotation.set(rx||0,0,rz||0);return mm}
+function pGrp(arr){const g=new THREE.Group();arr.forEach(o=>g.add(o));return g}
+const STEM=0x5a3a1a,LEAF=0x4a9a3a;
+const PBUILD={
+  'Pomme':()=>pGrp([pSph(0xd62828,.2,1,.92,1,0,.19,0),pCyl(STEM,.014,.014,.09,0,.41,0),pSph(LEAF,.05,1.7,.3,.8,.05,.4,0)]),
+  'Banane':()=>{const tm=new THREE.Mesh(shG(new THREE.TorusGeometry(.22,.045,8,18,Math.PI*.75),0xf2d23c),PMAT);tm.position.set(0,.27,0);tm.rotation.z=-Math.PI/2-Math.PI*.375;return pGrp([tm,pSph(STEM,.04,1,1,1,-.16,.15,0),pSph(STEM,.04,1,1,1,.16,.15,0)])},
+  'Orange':()=>pGrp([pSph(0xf48c1e,.2,1,.95,1,0,.19,0),pSph(LEAF,.04,1.6,.3,.8,0,.38,0)]),
+  'Poire':()=>pGrp([pSph(0xb4c83c,.2,1,.95,1,0,.19,0),pSph(0xb4c83c,.13,1,1.1,1,0,.44,0),pCyl(STEM,.012,.012,.08,0,.62,0),pSph(LEAF,.045,1.7,.3,.8,.05,.6,0)]),
+  'Raisins':()=>{const a=[];[[0,.5,0],[.1,.45,0],[-.1,.45,.02],[.05,.37,.1],[-.06,.36,-.08],[.12,.32,-.06],[-.13,.32,.05],[0,.26,0],[.06,.2,.04],[-.04,.19,-.03],[0,.13,0]].forEach(p=>a.push(pSph(0x6e3296,.075,1,1,1,p[0],p[1],p[2])));a.push(pCyl(STEM,.014,.014,.1,0,.6,0),pSph(LEAF,.06,1.8,.25,1,.06,.58,0));return pGrp(a)},
+  'Citron':()=>pGrp([pSph(0xfae83c,.2,1.25,.9,.9,0,.18,0),pSph(0xe8d02c,.035,1,1,1,-.25,.18,0),pSph(0xe8d02c,.035,1,1,1,.25,.18,0)]),
+  'Clémentine':()=>pGrp([pSph(0xf8761a,.17,1,.9,1,0,.16,0),pSph(LEAF,.035,1.6,.3,.8,0,.31,0)]),
+  'Kiwi':()=>pGrp([pSph(0x8c643c,.2,1.2,.85,.9,0,.17,0),pSph(0x78be3c,.1,1,.3,1,0,.32,0),pSph(0xe8f0b4,.04,1,.4,1,0,.34,0)]),
+  'Pêche':()=>pGrp([pSph(0xfaaf78,.2,1,.95,1,0,.19,0),pSph(0xf07864,.12,1,1,1,.07,.17,.06),pCyl(STEM,.012,.012,.07,0,.4,0),pSph(LEAF,.045,1.7,.3,.8,.05,.39,0)]),
+  'Fraise':()=>{const a=[pCyl(0xdc2034,.15,.025,.3,0,.17,0),pSph(0xdc2034,.15,1,.4,1,0,.31,0),pSph(LEAF,.12,1,.22,1,0,.35,0),pCyl(LEAF,.01,.01,.07,0,.4,0)];for(let i=0;i<8;i++){const an=i*2.4,y=.1+(i%4)*.06,r=.02+(y-.05)*.45;a.push(pSph(0xffe06e,.012,1,1,1,Math.cos(an)*r,y,Math.sin(an)*r))}return pGrp(a)},
+  'Tomate':()=>pGrp([pSph(0xe03228,.2,1.05,.88,1.05,0,.18,0),pSph(0x3c9a3a,.09,1,.25,1,0,.35,0),pSph(0x3c9a3a,.05,1.8,.25,.6,.06,.35,0),pSph(0x3c9a3a,.05,1.8,.25,.6,-.06,.35,0)]),
+  'Pomme de terre':()=>pGrp([pSph(0xbe965a,.2,1.25,.8,.9,0,.16,0),pSph(0x8c6a3a,.02,1,1,1,.1,.24,.08),pSph(0x8c6a3a,.02,1,1,1,-.1,.22,-.1)]),
+  'Oignon':()=>pGrp([pSph(0xdcaa64,.2,1,.9,1,0,.18,0),pCyl(0xc8aa78,.005,.06,.12,0,.4,0),pSph(0xe0e0d0,.03,1,.6,1,0,.0,0)]),
+  'Carotte':()=>pGrp([pCyl(0xf0821e,.075,.005,.44,.0,.08,0,0,Math.PI/2),pCyl(0x3c9a3a,.01,.03,.14,-.27,.12,0,0,Math.PI/2-.2),pCyl(0x3c9a3a,.01,.03,.14,-.27,.1,.03,0,Math.PI/2+.1),pCyl(0x4aa83a,.01,.03,.12,-.26,.1,-.03,0,Math.PI/2)]),
+  'Salade':()=>pGrp([pSph(0x46963a,.22,1,.8,1,0,.16,0),pSph(0x6ec446,.17,1,.9,1,0,.22,0),pSph(0xa0d76e,.11,1,1,1,0,.26,0)]),
+  'Concombre':()=>pGrp([pCyl(0x3c8c32,.07,.07,.4,0,.08,0,0,Math.PI/2),pSph(0x3c8c32,.07,1,1,1,-.2,.08,0),pSph(0x3c8c32,.07,1,1,1,.2,.08,0),pSph(0x9ad06a,.012,1,1,1,0,.15,.02)]),
+  'Courgette':()=>pGrp([pCyl(0x2a7032,.065,.075,.44,0,.08,0,0,Math.PI/2),pSph(0x2a7032,.075,1,1,1,.22,.08,0),pSph(0x2a7032,.065,1,1,1,-.22,.08,0),pCyl(0x1c5a24,.02,.03,.07,-.27,.1,0,0,Math.PI/2)])
+};
+for(const n in PBUILD){const id=NAMES.indexOf(n);if(id>0){PROPB[id]=PBUILD[n];MODELS[id]=[[3,0,3,13,12,13,PROPT]]}}
+const FOODE={};
+{const em={'Pomme':'🍎','Banane':'🍌','Orange':'🍊','Poire':'🍐','Raisins':'🍇','Citron':'🍋','Clémentine':'🍊','Kiwi':'🥝','Pêche':'🍑','Fraise':'🍓','Tomate':'🍅','Pomme de terre':'🥔','Oignon':'🧅','Carotte':'🥕','Salade':'🥬','Concombre':'🥒','Courgette':'🥒','Pain':'🥖','Œufs':'🥚','Lait':'🥛','Fromage':'🧀','Beurre':'🧈','Confiture':'🍯','Pâtes':'🍝','Riz':'🍚','Biscuits':'🍪','Chocolat':'🍫',"Bouteille d'eau":'💧',"Jus d'orange":'🧃','Café':'☕','Thé':'🍵'};
+ INV['Nourriture'].forEach(i=>{if(em[NAMES[i]])FOODE[i]=em[NAMES[i]]})}
+function propScan(){
+  propList=[];
+  const pcx=Math.floor(P.x)>>4,pcz=Math.floor(P.z)>>4;
+  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){
+    const ch=chunkMap.get(ckey(pcx+a,pcz+b));if(!ch||!ch.d)continue;
+    if(!ch.pr){
+      ch.pr=[];const top=Math.min(H-1,ch.maxY),d=ch.d;
+      for(let y=0;y<=top;y++)for(let lz=0;lz<CS;lz++)for(let lx=0;lx<CS;lx++){const bb=d[(y*CS+lz)*CS+lx];if(bb&&PROPB[bb])ch.pr.push([ch.cx*CS+lx,y,ch.cz*CS+lz,bb])}
+    }
+    for(const e of ch.pr)propList.push(e);
+  }
+  propList.sort((u,v)=>((u[0]-P.x)**2+(u[2]-P.z)**2)-((v[0]-P.x)**2+(v[2]-P.z)**2));
+  if(propList.length>240)propList.length=240;
+}
+function propClear(){propM.forEach(g=>scene.remove(g));propM.clear();propList=[]}
+function propTick(dt,light){
+  if(!cur)return;
+  propScanT-=dt;
+  if(propScanT<=0){
+    propScanT=.5;propScan();
+    const want=new Set();
+    for(const e of propList){
+      const key=e[0]+','+e[1]+','+e[2]+','+e[3];want.add(key);
+      if(!propM.has(key)){
+        const id=e[3];let tp=PROPTPL[id];if(!tp)tp=PROPTPL[id]=PROPB[id]();
+        const g=tp.clone();
+        const h=Math.sin(e[0]*12.9898+e[2]*78.233)*43758.5453;
+        g.rotation.y=(h-Math.floor(h))*6.28;
+        g.position.set(e[0]+.5,e[1],e[2]+.5);
+        scene.add(g);propM.set(key,g);
+      }
+    }
+    propM.forEach((g,k)=>{if(!want.has(k)){scene.remove(g);propM.delete(k)}});
+  }
+}
 // ===== FEU DE BOIS =====
 const fireM=new Map();
 let fireList=[],fireScanT=0,fireBurnT=0,fireMsgT=0;
@@ -3203,7 +3349,7 @@ function frame(now){
   if(frameN%120===0)unloadFar();
   tod+=dt/180;
   const f=Math.max(0,Math.min(1,.5+.75*Math.sin(tod*Math.PI*2)));
-  weatherTick((active&&!invOpen)?dt:dt,f);soundTick(dt,f);try{speakerTick(dt)}catch(e){}try{msTick(dt)}catch(e){}try{fireTick(dt)}catch(e){}
+  weatherTick((active&&!invOpen)?dt:dt,f);soundTick(dt,f);try{speakerTick(dt)}catch(e){}try{msTick(dt)}catch(e){}try{fireTick(dt)}catch(e){}try{propTick(dt)}catch(e){}
   const dkW=Math.max(WX.rain*.4,WX.snow*.22,WX.storm*.25,WX.cov*.12);
   const light=Math.min(1,(.28+.72*f)*(1-dkW)+WX.flash*.5);
   matA.color.setScalar(light);matW.color.setScalar(light);signLight(light);uDay.value=Math.max(.05,light);
@@ -4013,7 +4159,7 @@ function breedTick(){
   }
 }
 function updateMobs(dt,light){
-  tintMobs(light);
+  tintMobs(light);PMAT.color.setScalar(light);
   const lim=(RD*CS)*(RD*CS);
   const conv=[];
   for(const m of mobs){
@@ -4794,7 +4940,7 @@ function toMenu(){
   active=false;invOpen=false;invEl.style.display='none';
   try{document.exitPointerLock()}catch(_){}
   overlay.style.display='none';
-  mode='menu';applyHud();clearWorld();clearVillagers();clearMobs();try{fireClear()}catch(e){}
+  mode='menu';applyHud();clearWorld();clearVillagers();clearMobs();try{fireClear()}catch(e){}try{propClear()}catch(e){}
   SPKL.forEach(L=>spkStop(L));SPKL.clear();for(const k in SPKMP3){try{URL.revokeObjectURL(SPKMP3[k].url)}catch(e){}delete SPKMP3[k]}
   cur=null;
   menuEl.style.display='flex';renderMenu();
