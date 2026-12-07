@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796657061162;window.__cubixRun=function(){
+window.__cubixBuild=1796659309710;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1133,13 +1133,13 @@ const ELEC={},ELP={},ELPR={};let ELWS={},ELWA={},ELWV=[],ELPB=0,ELGF=[];let ELSO
   const wi=sprite((x,y)=>{if(y>=7&&y<=8&&x>=1&&x<=14)return[200,110,40,255];if(x>=7&&x<=8&&y>=1&&y<=14)return[170,90,30,255];return null});
   // fil : segments fins qui se prolongent vers les voisins (masque : +o0, -o0, +o1, -o1)
   const wbm=(ax,lo,mask)=>{
-    const a0=lo?0:15.5,a1=lo?.5:16,o=[0,1,2].filter(i=>i!==ax),r=[];
+    const a0=lo?0:15.7,a1=lo?.3:16,o=[0,1,2].filter(i=>i!==ax),r=[];
     const mk=(u0,u1,v0,v1)=>{const q=[0,0,0,0,0,0,cu];q[ax]=a0;q[ax+3]=a1;q[o[0]]=u0;q[o[0]+3]=u1;q[o[1]]=v0;q[o[1]+3]=v1;return q};
-    if(mask&1)r.push(mk(7.25,16,7.25,8.75));
-    if(mask&2)r.push(mk(0,8.75,7.25,8.75));
-    if(mask&4)r.push(mk(7.25,8.75,7.25,16));
-    if(mask&8)r.push(mk(7.25,8.75,0,8.75));
-    if(!r.length)r.push(mk(7,9,7,9));
+    if(mask&1)r.push(mk(7.75,16,7.75,8.25));
+    if(mask&2)r.push(mk(0,8.25,7.75,8.25));
+    if(mask&4)r.push(mk(7.75,8.25,7.75,16));
+    if(mask&8)r.push(mk(7.75,8.25,0,8.25));
+    if(!r.length)r.push(mk(7.6,8.4,7.6,8.4));
     return r};
   ELWV=[];ELWS={};
   [[1,true],[1,false],[0,true],[0,false],[2,true],[2,false]].forEach((o,i)=>{
@@ -3255,11 +3255,11 @@ function elecToggle(x,y,z){
 const XWMAT=new THREE.MeshBasicMaterial({color:0xc86e28}),xwM=new Map();
 function xwBoxes(sf,mask){
   const lo=sf===1?false:sf===0?true:sf===2?true:sf===3?false:sf===4?true:false;
-  const ax=sf<2?1:sf<4?0:2,a0=lo?0:15.5,a1=lo?.5:16,o=[0,1,2].filter(i=>i!==ax),r=[];
+  const ax=sf<2?1:sf<4?0:2,a0=lo?0:15.7,a1=lo?.3:16,o=[0,1,2].filter(i=>i!==ax),r=[];
   const mk=(u0,u1,v0,v1)=>{const q=[0,0,0,0,0,0];q[ax]=a0;q[ax+3]=a1;q[o[0]]=u0;q[o[0]+3]=u1;q[o[1]]=v0;q[o[1]+3]=v1;return q};
-  if(mask&1)r.push(mk(7.25,16,7.25,8.75));if(mask&2)r.push(mk(0,8.75,7.25,8.75));
-  if(mask&4)r.push(mk(7.25,8.75,7.25,16));if(mask&8)r.push(mk(7.25,8.75,0,8.75));
-  if(!r.length)r.push(mk(7,9,7,9));return r}
+  if(mask&1)r.push(mk(7.75,16,7.75,8.25));if(mask&2)r.push(mk(0,8.25,7.75,8.25));
+  if(mask&4)r.push(mk(7.75,8.25,7.75,16));if(mask&8)r.push(mk(7.75,8.25,0,8.25));
+  if(!r.length)r.push(mk(7.6,8.4,7.6,8.4));return r}
 function xwSync(){
   const xw=cur&&cur.xw;if(!xw){xwM.forEach(g=>scene.remove(g));xwM.clear();return}
   const want=new Set();
