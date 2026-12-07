@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796660772538;window.__cubixRun=function(){
+window.__cubixBuild=1796661089745;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1333,6 +1333,41 @@ function makeWorld(name,seedText){
   const sd=t?(/^-?\d+$/.test(t)?(parseInt(t,10)|0):strSeed(t)):(Math.floor(Math.random()*2e9)-1e9);
   return{id:Date.now()+Math.floor(Math.random()*1000),name:name||'Monde',seed:sd,mods:{trees:true,ores:true,caves:true},v2:true,v3:true,edits:{},bag:{},hotbar:null,pos:null};
 }
+/* ---------- Dossier World (appli PC) : sauvegarde des mondes dans des fichiers ---------- */
+const FSX=(typeof window!=='undefined'&&window.cubixFS)||null;
+const fsLast={},fsNames={};let fsReady=false;
+const fsSafe=s=>String(s||'Monde').replace(/[^A-Za-z0-9À-ÿ _.-]+/g,'').trim().slice(0,40)||'Monde';
+if(FSX){
+  try{
+    const files=FSX.readAll()||[];
+    files.forEach(f=>{
+      try{
+        const w=JSON.parse(f.data);
+        if(w&&typeof w==='object'&&w.id!==undefined&&w.seed!==undefined){
+          const k=worlds.findIndex(x=>x.id===w.id);
+          if(k>=0)worlds[k]=w;else worlds.push(w);
+          fsNames[w.id]=f.name;fsLast[w.id]=f.data;
+        }
+      }catch(e){}
+    });
+  }catch(e){}
+  fsReady=true;
+}
+function fsFlush(){
+  if(!FSX||!fsReady)return;
+  try{
+    if(typeof cur!=='undefined'&&cur&&typeof mode!=='undefined'&&mode!=='menu')saveNow();
+    const ids=new Set();
+    worlds.forEach(w=>{
+      ids.add(w.id);
+      const s=JSON.stringify(w),fn=fsSafe(w.name)+'_'+String(w.id).replace(/[^0-9-]/g,'')+'.json';
+      if(fsLast[w.id]===s&&fsNames[w.id]===fn)return;
+      if(FSX.write(fn,s)){if(fsNames[w.id]&&fsNames[w.id]!==fn)FSX.remove(fsNames[w.id]);fsLast[w.id]=s;fsNames[w.id]=fn}
+    });
+    Object.keys(fsNames).forEach(id=>{if(!ids.has(+id)&&!ids.has(id)){FSX.remove(fsNames[id]);delete fsNames[id];delete fsLast[id]}});
+  }catch(e){}
+}
+if(FSX){setInterval(fsFlush,10000);window.addEventListener('beforeunload',fsFlush)}
 if(!worlds.length)worlds.push(makeWorld('Mon monde',''));
 
 /* ---------- Monde infini ---------- */
@@ -5150,6 +5185,31 @@ function runCommand0(line){
     case 'lampadaires':case 'lampadaire':case 'reseau':case 'creer_reseau':{
       if(!cur)break;
       cur.lampLink=true;cur.outLamps={};needSave=true;
+      {// retrouve les lampadaires déjà posés (hors villages)
+        if(!cur.myLamps)cur.myLamps={};
+        const vs=cur.villages||[];
+        for(const ck in (cur.edits||{})){
+          const pr=ck.split(',').map(Number),ed=cur.edits[ck];
+          for(const li in ed){
+            if(ed[li]!==ELPB)continue;
+            const l=+li,x=pr[0]*CS+(l%CS),z=pr[1]*CS+(Math.floor(l/CS)%CS),y=Math.floor(l/(CS*CS));
+            if(vs.some(v=>Math.hypot(v.x-x,v.z-z)<75))continue;
+            cur.myLamps[x+','+y+','+z]=1;
+          }
+        }
+      }
+      if(!cur.lastSw){// pas d'interrupteur retenu : prend le plus proche déjà posé
+        let best=null,bd=1e9;
+        for(const ck in (cur.edits||{})){
+          const pr=ck.split(',').map(Number),ed=cur.edits[ck];
+          for(const li in ed){
+            if(ed[li]!==ELSWON&&ed[li]!==ELSWOFF)continue;
+            const l=+li,x=pr[0]*CS+(l%CS),z=pr[1]*CS+(Math.floor(l/CS)%CS),y=Math.floor(l/(CS*CS)),d=Math.hypot(x-P.x,z-P.z)+Math.abs(y-P.y);
+            if(d<bd){bd=d;best=[x,y,z]}
+          }
+        }
+        if(best)cur.lastSw=best;
+      }
       const n=cur.myLamps?Object.keys(cur.myLamps).length:0;
       if(!cur.lastSw)say('Réseau créé ('+n+' lampadaires à toi). Pose un interrupteur : il les commandera tous, sans fils.','#ffd86b');
       else{say('Réseau créé : tes '+n+' lampadaires (pas ceux des villages) sont commandés par ton dernier interrupteur, sans fils.','#8be28b');lampSync()}

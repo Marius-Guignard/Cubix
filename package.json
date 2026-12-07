@@ -19,6 +19,7 @@
     },
     "files": [
       "main.js",
+      "preload.js",
       "index.html",
       "three.min.js",
       "icon.png"
@@ -49,7 +50,8 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Cubix",
       "artifactName": "Cubix-Setup-${version}.${ext}",
-      "language": "1036"
+      "language": "1036",
+      "include": "installer.nsh"
     },
     "artifactName": "Cubix-${version}.${ext}"
   },
