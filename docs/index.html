@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cubix — bac à sable en voxels</title>
+<meta name="description" content="Cubix : construis, explore et survis dans un monde de blocs. Joue directement dans ton navigateur ou installe le jeu sur ton PC.">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0b1020;color:#e8ecf8;min-height:100vh;line-height:1.5;
+background:radial-gradient(1200px 600px at 50% -10%,#1d3a7a 0%,transparent 60%),linear-gradient(#0b1020,#0b1020)}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+header{padding:56px 0 28px;text-align:center}
+.logo{width:112px;height:112px;border-radius:24px;box-shadow:0 12px 40px #0008;margin-bottom:18px}
+h1{font-size:clamp(40px,8vw,68px);letter-spacing:2px}
+.tag{font-size:clamp(16px,2.4vw,21px);color:#aab6d8;max-width:640px;margin:10px auto 0}
+.cta{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin:34px 0 10px}
+.card{border-radius:20px;padding:28px 24px;text-align:center;border:1px solid #ffffff1f;background:#ffffff0d;backdrop-filter:blur(6px)}
+.card h2{font-size:24px;margin-bottom:6px}
+.card p{color:#aab6d8;font-size:15px;margin-bottom:18px;min-height:46px}
+.btn{display:inline-block;padding:15px 28px;border-radius:14px;font-weight:700;font-size:18px;text-decoration:none;transition:transform .12s,filter .12s}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.play{background:linear-gradient(#58c24a,#3a9a2f);color:#fff;box-shadow:0 6px 0 #25701e}
+.dl{background:linear-gradient(#4a8cff,#2a60d6);color:#fff;box-shadow:0 6px 0 #1b3f93}
+.note{font-size:13px;color:#8593b8;margin-top:12px}
+section{margin:46px 0}
+h3{font-size:26px;margin-bottom:16px;text-align:center}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.feat div{background:#ffffff0a;border:1px solid #ffffff14;border-radius:16px;padding:18px}
+.feat b{display:block;font-size:17px;margin-bottom:4px}
+.feat span{color:#aab6d8;font-size:14px}
+.steps{max-width:640px;margin:0 auto;background:#ffffff0a;border:1px solid #ffffff14;border-radius:16px;padding:20px 26px;color:#c9d2ee}
+.steps li{margin:8px 0 8px 18px}
+footer{text-align:center;color:#6f7ca0;font-size:13px;padding:30px 0 50px}
+footer a{color:#8fb2ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img class="logo" src="icon.png" alt="Cubix">
+  <h1>CUBIX</h1>
+  <p class="tag">Construis, explore et survis dans un monde infini de blocs. Villages, métro, météo, animaux, musique… Gratuit.</p>
+</header>
+
+<div class="cta">
+  <div class="card">
+    <h2>🌐 Jouer en ligne</h2>
+    <p>Directement dans ton navigateur, sans rien installer.</p>
+    <a class="btn play" href="jouer.html">▶ Jouer maintenant</a>
+    <div class="note">Marche sur PC, Mac et Linux (Chrome, Edge, Firefox)</div>
+  </div>
+  <div class="card">
+    <h2>💻 Installer sur PC</h2>
+    <p>L'appli Windows, avec son icône et la mise à jour automatique.</p>
+    <a class="btn dl" href="https://github.com/Marius-Guignard/Cubix/releases/latest/download/Cubix-Setup.exe">⬇ Télécharger pour Windows</a>
+    <div class="note">Cubix-Setup.exe · environ 80 Mo</div>
+  </div>
+</div>
+
+<section>
+  <h3>Ce que tu peux faire</h3>
+  <div class="feat">
+    <div><b>🧱 Construire</b><span>Des centaines de blocs, escaliers, vitres, lampes, panneaux…</span></div>
+    <div><b>🏘️ Villages & métro</b><span>Villageois, trains, arrêts et panneaux d'horaires.</span></div>
+    <div><b>⛅ Météo</b><span>Soleil, nuages, pluie, neige, orage et vent.</span></div>
+    <div><b>🐔 Animaux</b><span>Ils crient, se reproduisent et grandissent.</span></div>
+    <div><b>🔊 Haut-parleurs</b><span>20 musiques douces, ou ton propre MP3.</span></div>
+    <div><b>↩️ Annuler</b><span>Reviens en arrière sur la dernière modification.</span></div>
+  </div>
+</section>
+
+<section>
+  <h3>Installer en 3 étapes</h3>
+  <ol class="steps">
+    <li>Clique sur « Télécharger pour Windows ».</li>
+    <li>Ouvre <b>Cubix-Setup.exe</b>. Si Windows affiche un avertissement : <i>Informations complémentaires</i> puis <i>Exécuter quand même</i>.</li>
+    <li>Lance Cubix depuis l'icône du Bureau.</li>
+  </ol>
+  <p class="note" style="text-align:center;margin-top:14px">Tes mondes sont enregistrés sur ton ordinateur (dans le navigateur ou dans l'appli).</p>
+</section>
+
+<footer>Cubix · jeu bac à sable en voxels · <a href="https://github.com/Marius-Guignard/Cubix">GitHub</a></footer>
+</div>
+</body>
+</html>

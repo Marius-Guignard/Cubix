@@ -19,6 +19,8 @@ if not exist ".gitignore" (
   echo dist/> .gitignore
   echo node_modules/>> .gitignore
 )
+if not exist docs mkdir docs
+copy /y index.html docs\jouer.html >nul
 git add -A
 git commit -m "Mise a jour Cubix"
 git push -u origin main
@@ -27,6 +29,6 @@ if errorlevel 1 (
   echo L'envoi a echoue. Si une fenetre GitHub s'ouvre, connecte-toi puis relance ce fichier.
 ) else (
   echo.
-  echo Termine ! Les autres ordinateurs recevront la mise a jour au prochain lancement de Cubix.
+  echo Termine ! Le site et les autres ordinateurs se mettent a jour tout seuls (1 a 2 minutes).
 )
 pause
