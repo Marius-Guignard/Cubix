@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1796661089745;window.__cubixRun=function(){
+window.__cubixBuild=1797182835135;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -2238,6 +2238,7 @@ function applyHud(){
 function pause(){
   releaseHeld();active=false;for(const k in keys)keys[k]=false;
   overlay.style.display='flex';document.getElementById('play').textContent='Reprendre';
+  sndGate();
   saveNow();
 }
 document.addEventListener('pointerlockchange',()=>{
@@ -2879,6 +2880,23 @@ function toggleAnimalSound(){
   SND.noAn=!SND.noAn;try{localStorage.setItem('cubix_noan',SND.noAn?'1':'0')}catch(e){}
   say(SND.noAn?'🔇 Bruits des animaux coupés (M pour les remettre).':'🔊 Bruits des animaux activés (M pour les couper).','#a8e6ff');
 }
+// ----- coupure du son (pause, menu, fenêtre cachée ou fermée) -----
+function sndAllowed(){return mode==='game'&&!document.hidden&&overlay.style.display!=='flex'}
+function sndGate(){
+  const ok=sndAllowed();
+  try{
+    if(SND.ctx){
+      if(!ok&&SND.ctx.state==='running')SND.ctx.suspend();
+      else if(ok&&SND.ctx.state==='suspended')SND.ctx.resume();
+    }
+    if(!ok)SPKL.forEach(L=>{try{if(L.audio&&!L.audio.paused)L.audio.pause()}catch(e){}});
+  }catch(e){}
+}
+function sndHardStop(){try{if(SND.ctx&&SND.ctx.state==='running')SND.ctx.suspend()}catch(e){}try{SPKL.forEach(L=>{try{if(L.audio)L.audio.pause()}catch(e){}})}catch(e){}}
+document.addEventListener('visibilitychange',()=>sndGate());
+window.addEventListener('pagehide',sndHardStop);
+window.addEventListener('beforeunload',sndHardStop);
+window.addEventListener('blur',()=>{if(document.hidden)sndGate()});
 function setSound(on){SND.on=on;if(SND.master)SND.master.gain.value=on?.9:0}
 
 
@@ -3340,6 +3358,52 @@ function elecUpdate(x0,y0,z0){
   }catch(e){}
   elecBusy=false;
 }
+function makeBeach(){
+  if(!cur||mode!=='game')return;
+  const px=Math.floor(P.x),pz=Math.floor(P.z);
+  if(get(px,Math.floor(P.y),pz)!==WATER&&get(px,Math.floor(P.y+.6),pz)!==WATER){say('Mets-toi dans l\'eau, face à la rive ou à la falaise, puis tape /creer_plage.','#ff8a8a');return}
+  const dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);
+  const gtAt=(x,z,y0)=>{ // sommet du sol (hors eau, feuilles, bois, plantes)
+    for(let y=Math.min(H-2,y0);y>0;y--){const b=get(x,y,z);if(b&&b!==WATER&&b!==6&&b!==5&&!PASSB[b])return y}return 0};
+  const loaded=(x,z)=>chunkMap.has(ckey(x>>4,z>>4));
+  const shore=(x,z,d)=>{for(let s=1;s<=90;s++){const xx=x+d[0]*s,zz=z+d[1]*s;if(!loaded(xx,zz))return -1;if(gtAt(xx,zz,SEA+60)>SEA)return s}return -1};
+  // direction : celle du regard, sinon la terre la plus proche
+  let order=dirs.slice().sort((a,b)=>(b[0]*fx+b[1]*fz)-(a[0]*fx+a[1]*fz));
+  let d=null,s0=-1;
+  const first=order[0],sf=shore(px,pz,first);
+  if(sf>0){d=first;s0=sf}
+  else{let best=1e9;for(const q of order){const s=shore(px,pz,q);if(s>0&&s<best){best=s;d=q}}s0=best<1e9?best:-1}
+  if(!d||s0<0){say('Je ne trouve pas de terre près de toi.','#ff8a8a');return}
+  const lat=[d[1]!==0?1:0,0,d[0]!==0?1:0]; // axe latéral (x ou z)
+  const o=beginUndo('plage');
+  let nb=0;
+  try{
+    for(let i=-50;i<=50;i++){
+      const bx=px+(d[1]!==0?i:0),bz=pz+(d[0]!==0?i:0);
+      const sl=shore(bx,bz,d);if(sl<0)continue;
+      const base=sl; // 1er bloc de terre = bx+d*base
+      const taper=Math.max(0,Math.min(1,1-(Math.abs(i)-40)/10));
+      const plat=Math.round(9*taper);
+      for(let s=Math.max(1,base-12);s<=base+plat;s++){
+        const x=bx+d[0]*s,z=bz+d[1]*s;if(!loaded(x,z))continue;
+        const h=s<base?SEA+1-Math.floor((base-s)/2.5):SEA+1;
+        const gt=gtAt(x,z,SEA+60);
+        if(h>gt){ // on remonte le fond avec du sable
+          for(let y=gt+1;y<=h;y++){setBlock(x,y,z,4);nb++}
+          if(gt>0&&gt<h)setBlock(x,gt,z,4);
+        }else if(s>=base&&h<gt){ // on creuse la falaise
+          for(let y=gt;y>h;y--){setBlock(x,y,z,y<=SEA?WATER:0);nb++}
+          setBlock(x,h,z,4);setBlock(x,h-1,z,4);
+          // enlève la végétation qui resterait au-dessus
+          for(let y=gt+1;y<=gt+10;y++){const b=get(x,y,z);if(b&&(PASSB[b]||b===6||b===5))setBlock(x,y,z,0)}
+        }
+      }
+    }
+  }catch(e){}
+  if(o)endUndo();
+  say(nb?'Plage créée ('+nb+' blocs) : 50 blocs de chaque côté. /annuler pour revenir en arrière.':'Il y a déjà une plage ici.','#8be28b');
+}
 function lampSync(){
   if(!cur||!cur.lampLink||!cur.lastSw||!cur.myLamps)return;
   const sw=get(cur.lastSw[0],cur.lastSw[1],cur.lastSw[2]);
@@ -3634,6 +3698,7 @@ const _gr=new THREE.Color(),_wh=new THREE.Color(0xffffff);
 function frame(now){
   requestAnimationFrame(frame);
   let dt=(now-last)/1000;last=now;if(dt>.05)dt=.05;
+  sndGate();
   if(mode!=='game')return;
   if(active&&!invOpen){ensureNear();update(dt)}
   frameN++;
@@ -5091,7 +5156,7 @@ function runCommand0(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /annuler (ou Ctrl+Z) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /annuler (ou Ctrl+Z) · /creer_plage (dans l\'eau, face à la rive) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
@@ -5182,6 +5247,7 @@ function runCommand0(line){
       if(!sp){say('Animal inconnu. Tapez /animaux pour la liste.','#ff8a8a');break}
       if(spawnAtHit(sp.id,n))say(sp.n+' ajouté.','#8be28b');
       break;}
+    case 'creer_plage':case 'plage':{makeBeach();break}
     case 'lampadaires':case 'lampadaire':case 'reseau':case 'creer_reseau':{
       if(!cur)break;
       cur.lampLink=true;cur.outLamps={};needSave=true;
@@ -5292,6 +5358,7 @@ function toMenu(){
   SPKL.forEach(L=>spkStop(L));SPKL.clear();for(const k in SPKMP3){try{URL.revokeObjectURL(SPKMP3[k].url)}catch(e){}delete SPKMP3[k]}
   cur=null;
   menuEl.style.display='flex';renderMenu();
+  sndGate();
 }
 window.addEventListener('beforeunload',()=>{if(mode==='game')saveNow()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='game')saveNow()});
