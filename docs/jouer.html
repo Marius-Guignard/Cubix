@@ -142,7 +142,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1797186626469;window.__cubixRun=function(){
+window.__cubixBuild=1797187870197;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1318,6 +1318,7 @@ animal('Coq','🐓','bird',{L:.55,W:.3,H:.4,lg:.24,c:[172,92,38],hc:[150,70,30],
   V('Oie',[[245,245,242],[152,152,156],[152,122,92],[52,52,54],[214,214,210]].map(c=>({c,hc:c,wc:dk(c,.95),tc:c})));
   SPECIES.forEach(s=>{if(s.vars)s.vars.forEach(v=>{for(const k in v)if(v[k]===undefined)delete v[k]})});
 }
+['Canard','Oie'].forEach(n=>{const s=SPECIES.find(q=>q.n===n);if(s){s.s.sm=1;s.fly=true}});
 const SPBYID={};SPECIES.forEach(s=>{SPBYID[s.id]=s});
 
 const atlasTex=new THREE.CanvasTexture(atlas);
@@ -1700,6 +1701,22 @@ function mmapTick(now){
   mmX.beginPath();mmX.moveTo(0,-8);mmX.lineTo(5.5,6);mmX.lineTo(0,3);mmX.lineTo(-5.5,6);mmX.closePath();
   mmX.fillStyle='#ff3030';mmX.fill();mmX.lineWidth=1.5;mmX.strokeStyle='#fff';mmX.stroke();mmX.restore();
   mmX.fillStyle='#fff';mmX.font='bold 11px sans-serif';mmX.fillText('N',W/2-4,12);
+}
+function waveAmpAt(x,z){
+  if(!WAVEC.size)return 0;
+  const amp=WAVEC.get(wkey(Math.floor(x),Math.floor(z)));if(!amp)return 0;
+  const t=uT.value;
+  return amp*(Math.sin(x*1.2+t*2.1)*.5+Math.sin(z*1.0-t*1.7)*.5+Math.sin((x+z)*.7+t*1.2)*.4)/1.4;
+}
+function wsurf(x,y,z){
+  const xi=Math.floor(x),zi=Math.floor(z);
+  for(let yy=Math.floor(y)+2;yy>=Math.floor(y)-3;yy--){if(get(xi,yy,zi)===WATER&&get(xi,yy+1,zi)!==WATER)return yy+1}
+  return -1;
+}
+function topAt(x,y,z){
+  const xi=Math.floor(x),zi=Math.floor(z);
+  for(let yy=Math.min(H-1,Math.floor(y)+8);yy>=0;yy--){const b=get(xi,yy,zi);if(b&&(solidAt(xi,yy,zi)||b===WATER))return yy+1}
+  return 0;
 }
 function waveSurf(){
   if(!WAVEC.size)return 0;
@@ -4388,7 +4405,53 @@ function buildQuad(S){
   }
   return{g,legsA,legsB,tail,head:H2,wings:[]};
 }
+const smoothMat=(()=>{let o=null;return()=>{if(o)return o.m;const b=new THREE.Color(1,1,1);o={m:new THREE.MeshBasicMaterial({vertexColors:true}),b};o.alt=new THREE.MeshBasicMaterial({vertexColors:true,color:new THREE.Color(.97,.97,.97)});o.m.userData.alt=o.alt;o.alt.userData.alt=o.m;o.alt.userData.isAlt=true;mobMat.set('__smooth',o);return o.m}})();
+const sgCache=new Map();
+function sgeo(kind,c){
+  const key=kind+'|'+c.map(Math.round).join(',');let g=sgCache.get(key);if(g)return g;
+  g=kind==='s'?new THREE.SphereGeometry(1,18,13):kind==='c'?new THREE.CylinderGeometry(1,1,1,10,1):new THREE.ConeGeometry(1,1,12,1);
+  const n=g.attributes.normal,col=new Float32Array(n.count*3);
+  for(let i=0;i<n.count;i++){const f=.62+.38*(n.getY(i)*.5+.5)+.06*n.getZ(i);col[i*3]=c[0]/255*f;col[i*3+1]=c[1]/255*f;col[i*3+2]=c[2]/255*f}
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));sgCache.set(key,g);return g;
+}
+function ell(p,rx,ry,rz,x,y,z,c){const m=new THREE.Mesh(sgeo('s',c),smoothMat());m.scale.set(rx,ry,rz);m.position.set(x,y,z);p.add(m);return m}
+function cyl(p,r,len,x,y,z,c){const m=new THREE.Mesh(sgeo('c',c),smoothMat());m.scale.set(r,len,r);m.position.set(x,y,z);p.add(m);return m}
+function buildWaterfowl(S){
+  const g=new THREE.Group(),lg=S.lg,legsA=[],legsB=[],goose=S.nk>.3;
+  [-1,1].forEach((s2,i)=>{
+    const p=pivot(g,s2*S.W*.2,lg+.02,0);
+    cyl(p,.018,lg+.02,0,-(lg+.02)/2,0,S.lc);
+    ell(p,.05,.008,.07,0,-lg,.03,S.lc);
+    (i?legsA:legsB).push(p);
+  });
+  const by=lg+S.H*.5;
+  ell(g,S.W*.5,S.H*.5,S.L*.5,0,by,0,S.c);                       // corps
+  ell(g,S.W*.46,S.H*.46,S.L*.28,0,by+S.H*.08,S.L*.28,S.c);       // poitrail
+  ell(g,S.W*.3,S.H*.22,S.L*.3,0,by+S.H*.22,-S.L*.42,S.tail?S.tail[3]:S.c); // croupion relevé
+  const nk=S.nk||0,hd=S.hd;
+  const hy=lg+S.H*.85+nk+hd*.4,hz=S.L*.32;
+  const p0=[0,lg+S.H*.78,S.L*.26],p1=[0,hy-hd*.2,hz-hd*.1],cp=[0,lg+S.H*.8+nk*.55,S.L*(goose?.46:.3)];
+  const N=goose?9:5;
+  for(let i=0;i<=N;i++){
+    const t=i/N,a=(1-t)*(1-t),b=2*(1-t)*t,c2=t*t;
+    const r=(goose?.062:.058)*(1-.35*t);
+    ell(g,r,r*1.1,r,0,a*p0[1]+b*cp[1]+c2*p1[1],a*p0[2]+b*cp[2]+c2*p1[2],S.nc||S.hc);
+  }
+  const Hd=pivot(g,0,hy,hz);
+  ell(Hd,hd*.5,hd*.5,hd*.58,0,0,0,S.hc);
+  const bk=S.bk;
+  if(bk){const bl=bk[2]*1.15;const m=ell(Hd,bk[0]*.5+(goose?.005:.012),bk[1]*.55,bl*.6,0,-hd*.12,hd*.5+bl*.35,bk[3]);m.scale.z=bl*.62}
+  [-1,1].forEach(s=>ell(Hd,.016,.016,.012,s*hd*.36,hd*.12,hd*.34,[18,18,18]));
+  const wings=[];
+  [-1,1].forEach(s2=>{
+    const p=pivot(g,s2*(S.W/2-.005),lg+S.H*.92,0);
+    ell(p,.025,S.H*.42,S.L*.36,s2*.01,-S.H*.28,-.02,S.wc);
+    wings.push(p);
+  });
+  return{g,legsA,legsB,tail:null,head:Hd,wings};
+}
 function buildBird(S){
+  if(S.sm)return buildWaterfowl(S);
   const g=new THREE.Group(),lg=S.lg,lw=S.lw||.05,legsA=[],legsB=[];
   [-1,1].forEach((s2,i)=>{
     const p=pivot(g,s2*S.W*.22,lg,0);bx(p,lw,lg,lw,0,-lg/2,0,S.lc);
@@ -4555,10 +4618,17 @@ function updateLand(m,dt){
   let speed=walking?sp.sp:0;
   if(m.flying)speed=sp.sp*2.6;else if(inW&&sp.swim)speed*=.7;
   const vx=Math.sin(m.ang)*speed,vz=Math.cos(m.ang)*speed;
+  const wf=sp.swim&&sp.fly;
+  const ws=(sp.swim&&!m.flying)?wsurf(m.x,m.y,m.z):-1;
+  const afloat=ws>=0&&m.y<ws+1.4;
   if(m.flying){
     m.ty-=0;m.fT=(m.fT||0)-dt;
-    if(m.fT<=0){m.fT=.4;m.ty=surfaceBelow(m.x,m.y,m.z)+3.5}
+    if(m.fT<=0){m.fT=.4;m.ty=wf?topAt(m.x,m.y,m.z)+2.5+1.5*Math.sin((m.fph=(m.fph||Math.random()*6)+.5)*.8):surfaceBelow(m.x,m.y,m.z)+3.5}
     m.vy=Math.max(-2.5,Math.min(2.5,(m.ty-m.y)*1.5));
+  }else if(afloat){
+    m.vy=0;
+    const tg=ws+waveAmpAt(m.x,m.z)-(sp.s.lg||.1)*.9;
+    m.y+=Math.max(-4*dt,Math.min(4*dt,(tg-m.y)*Math.min(1,dt*9)));
   }else if(inW&&sp.swim){
     m.vy-=6*dt;if(wAt(m.x,m.y+.4,m.z))m.vy+=16*dt;
     m.vy=Math.max(-2,Math.min(2,m.vy));
