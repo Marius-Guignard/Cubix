@@ -140,7 +140,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1797182835135;window.__cubixRun=function(){
+window.__cubixBuild=1797184770926;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1249,6 +1249,12 @@ let GRASSA=0,GRASSB=0;
 const PROPT=newTile(()=>[0,0,0,0]);
 const SOIL=new Uint8Array(2048);[1,2,ID('Podzol'),ID('Mycélium'),ID('Terre grossière'),ID('Terre labourée'),ID('Argile')].forEach(i=>{if(i>0)SOIL[i]=1});
 const BAMBOOSOIL=new Uint8Array(2048);for(let i=0;i<2048;i++)BAMBOOSOIL[i]=SOIL[i];BAMBOOSOIL[4]=1;BAMBOOSOIL[13]=1;
+let VAGUE=0;
+{
+  const vi=sprite((x,y)=>{const cx=x-7.5,cy=y;if(y>=2&&y<=5&&Math.abs(cx)<=6)return[240,240,236,255];if(y>=6&&y<=8&&Math.abs(cx)<=5)return[215,55,45,255];if(y>=9&&y<=13&&Math.abs(cx)<=1.5)return[120,125,135,255];if(y===14&&Math.abs(cx)<=1.5)return[255,230,90,255];if(y>=0&&y<=1&&Math.abs(cx)<=7){return(x+y)%3===0?[240,250,255,255]:[70,150,235,255]}return null});
+  const wt=newTile(()=>[240,240,236]),rt=newTile(()=>[215,55,45]),gt2=newTile(()=>[120,125,135]),yt=newTile(()=>[255,230,90]);
+  VAGUE=regPlant('Mer','Vague (bouée à vagues)',vi,[[3,0,3,13,5,13,wt],[4,5,4,12,8,12,rt],[7,8,7,9,13,9,gt2],[6.5,13,6.5,9.5,15,9.5,yt]]);
+}
 INV['Fleurs']=INV['Fleurs'];
 if(nextTile>TW*TR)throw new Error('atlas plein');
 
@@ -1537,6 +1543,8 @@ const matA=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,alphaTest
 const matW=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,transparent:true,opacity:.62,depthWrite:false});
 patchMat(matA);patchMat(matW);
 const uT={value:0};
+{const pw=matW.onBeforeCompile;matW.onBeforeCompile=sh=>{pw(sh);sh.uniforms.uT=uT;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aw;\nuniform float uT;').replace('#include <begin_vertex>','#include <begin_vertex>\nif(aw>.5){vec3 wp=(modelMatrix*vec4(position,1.)).xyz;float t=uT;float wv=sin(wp.x*1.7+t*2.3)*.5+sin(wp.z*1.4-t*1.9)*.5+sin((wp.x+wp.z)*.9+t*1.3)*.4;transformed.y+=wv*.11-.1;}')}}
 const matL=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true});
 matL.onBeforeCompile=sh=>{
   sh.uniforms.uT=uT;
@@ -1561,6 +1569,8 @@ function mkGeo(g){
   geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(g.u),2));
   geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(g.c),3));
   geo.setAttribute('gl',new THREE.BufferAttribute(new Float32Array(g.l),1));
+  if(g.w&&g.w.length===g.l.length)geo.setAttribute('aw',new THREE.BufferAttribute(new Float32Array(g.w),1));
+  else geo.setAttribute('aw',new THREE.BufferAttribute(new Float32Array(g.l.length),1));
   geo.setIndex(new THREE.BufferAttribute(new Uint32Array(g.i),1));
   geo.computeBoundingSphere();
   return geo;
@@ -1642,8 +1652,44 @@ function emitModel(g,boxes,lx,y,lz,EM,b,LK){
     }
   }
 }
+/* ---------- VAGUES ---------- */
+let WAVEC=new Set();
+const wkey=(x,z)=>(x+100000)*200000+(z+100000);
+let waveSig='';
+function waveRecalc(force){
+  if(!cur){if(WAVEC.size){WAVEC=new Set()}return}
+  const L=cur.waves||(cur.waves=[]);
+  const sig=chunkMap.size+'|'+L.length;
+  if(!force&&sig===waveSig)return;waveSig=sig;
+  const N=new Set();
+  for(let i=L.length-1;i>=0;i--){
+    const s=L[i];
+    if(chunkMap.has(ckey(s[0]>>4,s[2]>>4))&&get(s[0],s[1],s[2])!==VAGUE){L.splice(i,1);waveSig='';continue}
+  }
+  for(const s of L){
+    if(!chunkMap.has(ckey(s[0]>>4,s[2]>>4)))continue;
+    N.add(wkey(s[0],s[2]));
+    const seen=new Set(),q=[];let n=0;
+    const push=(x,y,z)=>{if(y<0||y>=H||Math.abs(x-s[0])>220||Math.abs(z-s[2])>220)return;const k=(y*400000+(x+100000))*200000+(z+100000);if(seen.has(k))return;if(get(x,y,z)!==WATER)return;seen.add(k);q.push(x,y,z)};
+    for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])push(s[0]+d[0],s[1]+d[1],s[2]+d[2]);
+    for(let h=0;h<q.length&&n<260000;h+=3){
+      const x=q[h],y=q[h+1],z=q[h+2];n++;
+      if(get(x,y+1,z)!==WATER)N.add(wkey(x,z));
+      push(x+1,y,z);push(x-1,y,z);push(x,y,z+1);push(x,y,z-1);push(x,y+1,z);push(x,y-1,z);
+    }
+  }
+  // chunks à refaire : ceux dont les colonnes ont changé
+  const chg=new Set();
+  for(const k of N)if(!WAVEC.has(k)){chg.add(k)}
+  for(const k of WAVEC)if(!N.has(k))chg.add(k);
+  WAVEC=N;
+  const cs=new Set();
+  for(const k of chg){const x=Math.floor(k/200000)-100000,z=k%200000-100000;cs.add(ckey(x>>4,z>>4))}
+  for(const ck of cs){const ch=chunkMap.get(ck);if(ch)dirty.add(ch)}
+}
+setInterval(()=>{try{if(mode==='game')waveRecalc(false)}catch(e){}},1500);
 function buildChunk(ch){
-  const A={p:[],u:[],c:[],i:[],l:[]},B={p:[],u:[],c:[],i:[],l:[]},C={p:[],u:[],c:[],i:[],l:[]};
+  const A={p:[],u:[],c:[],i:[],l:[]},B={p:[],u:[],c:[],i:[],l:[],w:[]},C={p:[],u:[],c:[],i:[],l:[]};
   const EM=gatherEmitters(ch);
   const d=ch.d,cx=ch.cx,cz=ch.cz,pad=0.002;
   let LK=null;
@@ -1683,6 +1729,7 @@ function buildChunk(ch){
         g.u.push(UVQ[q][0]?u1:u0,UVQ[q][1]?v1:v0);
         g.c.push(F.s,F.s,F.s);
         g.l.push(glowAt(EM,lx+c[0],y+c[1],lz+c[2],EMIT[b]||0,LK,fc));
+        if(g.w)g.w.push(f===2&&WAVEC.has(wkey(cx*CS+lx,cz*CS+lz))?1:0);
       }
       g.i.push(base,base+1,base+2,base,base+2,base+3);
     }
@@ -1747,7 +1794,8 @@ function setBlock(x,y,z,b,noSave){
   const cx=x>>4,cz=z>>4,ch=chunkMap.get(ckey(cx,cz));
   if(!ch)return;
   const li=(y*CS+(z&15))*CS+(x&15);
-  const old=ch.d[li];if(UNDO.cur&&!noSave&&old!==b)UNDO.cur.b.push(x,y,z,old,b);ch.d[li]=b;if(ch.od&&ch.od.delete(li)&&cur.doorsOpen)cur.doorsOpen[cx+','+cz]=Array.from(ch.od);if(y+1>ch.maxY)ch.maxY=y+1;
+  const old=ch.d[li];if(typeof VAGUE!=='undefined'&&cur&&(b===VAGUE||old===VAGUE)&&b!==old){const L=cur.waves||(cur.waves=[]);if(b===VAGUE)L.push([x,y,z]);else{const j=L.findIndex(s=>s[0]===x&&s[1]===y&&s[2]===z);if(j>=0)L.splice(j,1)}waveSig='';setTimeout(()=>waveRecalc(true),30)}
+  if(UNDO.cur&&!noSave&&old!==b)UNDO.cur.b.push(x,y,z,old,b);ch.d[li]=b;if(ch.od&&ch.od.delete(li)&&cur.doorsOpen)cur.doorsOpen[cx+','+cz]=Array.from(ch.od);if(y+1>ch.maxY)ch.maxY=y+1;
   if(EMIT[b]!==undefined||EMIT[old]!==undefined){ch.em=null;for(let a=-1;a<=1;a++)for(let c2=-1;c2<=1;c2++){const o=chunkMap.get(ckey(cx+a,cz+c2));if(o)dirty.add(o)}}
   if(isOpaque(old)!==isOpaque(b)&&!(EMIT[b]!==undefined||EMIT[old]!==undefined)){
     let hasE=false;const near=[];
@@ -5310,7 +5358,7 @@ function runCommand0(line){
 }
 
 /* ---------- Lancer / quitter une partie ---------- */
-function startGame(w){
+function startGame(w){waveSig='';
   cur=w;seed=w.seed|0;V2=!!w.v2;V3=!!w.v3;
   if(!cur.edits)cur.edits={};if(!cur.mods)cur.mods={trees:true,ores:true,caves:true};
   creative=!!mset.creative;damage=!!mset.damage;
