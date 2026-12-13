@@ -142,7 +142,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1797185361806;window.__cubixRun=function(){
+window.__cubixBuild=1797186626469;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1546,7 +1546,7 @@ const matW=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true,transpare
 patchMat(matA);patchMat(matW);
 const uT={value:0};
 {const pw=matW.onBeforeCompile;matW.onBeforeCompile=sh=>{pw(sh);sh.uniforms.uT=uT;
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aw;\nuniform float uT;').replace('#include <begin_vertex>','#include <begin_vertex>\nif(aw>.5){vec3 wp=(modelMatrix*vec4(position,1.)).xyz;float t=uT;float wv=sin(wp.x*1.7+t*2.3)*.5+sin(wp.z*1.4-t*1.9)*.5+sin((wp.x+wp.z)*.9+t*1.3)*.4;transformed.y+=wv*.11-.1;}')}}
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aw;\nuniform float uT;').replace('#include <begin_vertex>','#include <begin_vertex>\nif(aw>.01){vec3 wp=(modelMatrix*vec4(position,1.)).xyz;float t=uT;float wv=(sin(wp.x*1.2+t*2.1)*.5+sin(wp.z*1.0-t*1.7)*.5+sin((wp.x+wp.z)*.7+t*1.2)*.4)/1.4;transformed.y+=wv*aw;}')}}
 const matL=new THREE.MeshBasicMaterial({map:atlasTex,vertexColors:true});
 matL.onBeforeCompile=sh=>{
   sh.uniforms.uT=uT;
@@ -1701,36 +1701,49 @@ function mmapTick(now){
   mmX.fillStyle='#ff3030';mmX.fill();mmX.lineWidth=1.5;mmX.strokeStyle='#fff';mmX.stroke();mmX.restore();
   mmX.fillStyle='#fff';mmX.font='bold 11px sans-serif';mmX.fillText('N',W/2-4,12);
 }
+function waveSurf(){
+  if(!WAVEC.size)return 0;
+  const x=Math.floor(P.x),z=Math.floor(P.z),amp=WAVEC.get(wkey(x,z));
+  if(!amp)return 0;
+  let sy=-1;
+  for(let y=Math.floor(P.y)+2;y>=Math.floor(P.y)-3;y--){if(get(x,y,z)===WATER&&get(x,y+1,z)!==WATER){sy=y+1;break}}
+  if(sy<0)return 0;
+  const t=uT.value,wv=(Math.sin(P.x*1.2+t*2.1)*.5+Math.sin(P.z*1.0-t*1.7)*.5+Math.sin((P.x+P.z)*.7+t*1.2)*.4)/1.4;
+  const h=sy+wv*amp;
+  return (P.y<h+.3&&P.y>h-2.5)?h:0;
+}
 /* ---------- VAGUES ---------- */
-let WAVEC=new Set();
+let WAVEC=new Map();const WAMP=[0,.25,.5,.75,1];
 const wkey=(x,z)=>(x+100000)*200000+(z+100000);
 let waveSig='';
 function waveRecalc(force){
-  if(!cur){if(WAVEC.size){WAVEC=new Set()}return}
+  if(!cur){if(WAVEC.size){WAVEC=new Map()}return}
   const L=cur.waves||(cur.waves=[]);
   const sig=chunkMap.size+'|'+L.length;
   if(!force&&sig===waveSig)return;waveSig=sig;
-  const N=new Set();
+  const N=new Map();
   for(let i=L.length-1;i>=0;i--){
     const s=L[i];
     if(chunkMap.has(ckey(s[0]>>4,s[2]>>4))&&get(s[0],s[1],s[2])!==VAGUE){L.splice(i,1);waveSig='';continue}
   }
   for(const s of L){
     if(!chunkMap.has(ckey(s[0]>>4,s[2]>>4)))continue;
-    N.add(wkey(s[0],s[2]));
+    const pw=WAMP[s[3]||2];
+    const nadd=k=>{if((N.get(k)||0)<pw)N.set(k,pw)};
+    nadd(wkey(s[0],s[2]));
     const seen=new Set(),q=[];let n=0;
     const push=(x,y,z)=>{if(y<0||y>=H||Math.abs(x-s[0])>220||Math.abs(z-s[2])>220)return;const k=(y*400000+(x+100000))*200000+(z+100000);if(seen.has(k))return;if(get(x,y,z)!==WATER)return;seen.add(k);q.push(x,y,z)};
     for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])push(s[0]+d[0],s[1]+d[1],s[2]+d[2]);
     for(let h=0;h<q.length&&n<260000;h+=3){
       const x=q[h],y=q[h+1],z=q[h+2];n++;
-      if(get(x,y+1,z)!==WATER)N.add(wkey(x,z));
+      if(get(x,y+1,z)!==WATER)nadd(wkey(x,z));
       push(x+1,y,z);push(x-1,y,z);push(x,y,z+1);push(x,y,z-1);push(x,y+1,z);push(x,y-1,z);
     }
   }
   // chunks à refaire : ceux dont les colonnes ont changé
   const chg=new Set();
-  for(const k of N)if(!WAVEC.has(k)){chg.add(k)}
-  for(const k of WAVEC)if(!N.has(k))chg.add(k);
+  for(const [k,v] of N)if(WAVEC.get(k)!==v)chg.add(k);
+  for(const k of WAVEC.keys())if(!N.has(k))chg.add(k);
   WAVEC=N;
   const cs=new Set();
   for(const k of chg){const x=Math.floor(k/200000)-100000,z=k%200000-100000;cs.add(ckey(x>>4,z>>4))}
@@ -1778,7 +1791,7 @@ function buildChunk(ch){
         g.u.push(UVQ[q][0]?u1:u0,UVQ[q][1]?v1:v0);
         g.c.push(F.s,F.s,F.s);
         g.l.push(glowAt(EM,lx+c[0],y+c[1],lz+c[2],EMIT[b]||0,LK,fc));
-        if(g.w)g.w.push(f===2&&WAVEC.has(wkey(cx*CS+lx,cz*CS+lz))?1:0);
+        if(g.w)g.w.push(f===2?(WAVEC.get(wkey(cx*CS+lx,cz*CS+lz))||0):0);
       }
       g.i.push(base,base+1,base+2,base,base+2,base+3);
     }
@@ -2637,6 +2650,7 @@ function doAction0(button,first){
   }
   else if(button===1){if(creative){let g2=get(h.x,h.y,h.z);if(ITEMOF[g2])g2=ITEMOF[g2];if(BASEOF[g2])g2=BASEOF[g2];setSlot(sel,g2)}}
   else if(button===2){
+    {const hv=get(h.x,h.y,h.z);if(hv===VAGUE&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first){const e=(cur.waves||[]).find(s=>s[0]===h.x&&s[1]===h.y&&s[2]===h.z);if(e){e[3]=((e[3]||2)%4)+1;waveSig='';waveRecalc(true);say('Vagues : puissance '+e[3]+' / 4','#8be28b')}}return}}
     {const hb=get(h.x,h.y,h.z);if((hb===ELSWON||hb===ELSWOFF)&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first)elecToggle(h.x,h.y,h.z);return}if(SIGNK[hb]!==undefined){if(first)openSign(h.x,h.y,h.z,SIGNK[hb]);return}if(hb===SPKID){if(first)openSpeaker(h.x,h.y,h.z);return}}
     const id=HOTBAR[sel];if(!id)return;
     if(id===METROID){if(first)placeTrainAt(h);return}
@@ -2761,6 +2775,7 @@ function update(dt){
   const sprint=keys.KeyE&&!fly;
   const inWater=get(Math.floor(P.x),Math.floor(P.y+.4),Math.floor(P.z))>0&&ISW[get(Math.floor(P.x),Math.floor(P.y+.4),Math.floor(P.z))]>0;
   if(LV[get(Math.floor(P.x),Math.floor(P.y+.2),Math.floor(P.z))]){P.vy=Math.max(P.vy,-1.5);if(damage&&!P.fly){lavaT+=dt;if(lavaT>.5){lavaT=0;hurt(4)}}}
+  const onWave=fly?0:waveSurf();
   let speed=fly?(P.fast?22:11):((sprint||(P.fast&&creative))?7:(sneak?2.2:4.4));
   if(inWater&&!fly)speed*=.6;
   const sy=Math.sin(P.yaw),cy=Math.cos(P.yaw);
@@ -2775,6 +2790,9 @@ function update(dt){
   if(fly){
     const cp=Math.cos(P.pitch);wx*=cp;wz*=cp;
     P.vy=fw*Math.sin(P.pitch)*speed+((keys.Space?1:0)-(shift?1:0))*speed*.8;
+  }else if(onWave&&!shift){
+    P.vy=Math.max(-4,Math.min(4,(onWave-.7-P.y)*6));
+    if(keys.Space)P.vy=Math.max(P.vy,3.6);
   }else if(inWater){
     P.vy-=9*dt;if(P.vy<-3)P.vy=-3;
     if(keys.Space)P.vy=3.6;
@@ -5254,7 +5272,7 @@ function runCommand0(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /annuler (ou Ctrl+Z) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /annuler (ou Ctrl+Z) · /vagues 1-4 (puissance) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
@@ -5345,6 +5363,7 @@ function runCommand0(line){
       if(!sp){say('Animal inconnu. Tapez /animaux pour la liste.','#ff8a8a');break}
       if(spawnAtHit(sp.id,n))say(sp.n+' ajouté.','#8be28b');
       break;}
+    case 'vagues':case 'vague':{const n=Math.max(1,Math.min(4,parseInt(args[0])||0));if(!args[0]||!(parseInt(args[0])>0)){say('Utilise /vagues 1 à 4 (puissance de toutes tes bouées), ou clic droit sur une bouée.','#ff8a8a');break}(cur.waves||[]).forEach(e=>e[3]=n);waveSig='';waveRecalc(true);say('Vagues : puissance '+n+' / 4','#8be28b');break}
     case 'carte':case 'minicarte':{mmOn=!mmOn;say(mmOn?'Carte affichée.':'Carte masquée.','#8be28b');break}
     case 'creer_plage':case 'plage':{makeBeach();break}
     case 'lampadaires':case 'lampadaire':case 'reseau':case 'creer_reseau':{
