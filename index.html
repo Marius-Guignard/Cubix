@@ -12,6 +12,7 @@
   #cross:before,#cross:after{content:"";position:absolute;background:#fff}
   #cross:before{left:10px;top:2px;width:2px;height:18px}
   #cross:after{top:10px;left:2px;height:2px;width:18px}
+  #mmap{position:fixed;right:12px;top:10px;width:176px;height:176px;border:2px solid rgba(255,255,255,.75);border-radius:6px;box-shadow:0 2px 8px #0008;pointer-events:none;image-rendering:pixelated;display:none;z-index:4;background:#123}
   #info{position:fixed;left:12px;top:10px;font-size:13px;line-height:1.5;text-shadow:0 1px 3px #000;pointer-events:none}
   #bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;gap:4px;padding:4px;background:rgba(0,0,0,.45);border-radius:8px;z-index:5}
   .slot{position:relative;width:46px;height:46px;border:3px solid rgba(255,255,255,.25);border-radius:4px;background:rgba(0,0,0,.35);cursor:pointer;box-sizing:border-box}
@@ -90,6 +91,7 @@
 <body><div id="mLbl" style="position:fixed;bottom:64px;left:50%;transform:translateX(-50%);z-index:5;color:#fff;font:13px sans-serif;text-shadow:0 1px 3px #000;pointer-events:none"></div><div id="wxLbl" style="position:fixed;top:8px;right:10px;z-index:5;color:#fff;font:13px sans-serif;text-shadow:0 1px 3px #000;pointer-events:none">☀️ Grand beau</div>
 <canvas id="game" tabindex="0"></canvas>
 <div id="cross"></div>
+<canvas id="mmap" width="176" height="176"></canvas>
 <div id="info"></div>
 <div id="name"></div>
 <div id="hp"></div>
@@ -140,7 +142,7 @@
 <div id="modal"><div id="mbox"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-window.__cubixBuild=1797184770926;window.__cubixRun=function(){
+window.__cubixBuild=1797185361806;window.__cubixRun=function(){
 (function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
@@ -1247,7 +1249,7 @@ let GRASSA=0,GRASSB=0;
   GRASSB=regPlant('Nature','Herbe sauvage',ic,blades([[2,7,4,b],[4,4,6,a],[6,9,5,c],[8,3,7,a],[10,8,4,d],[12,5,5,b],[5,12,6,c],[9,11,5,a]]));
 }
 const PROPT=newTile(()=>[0,0,0,0]);
-const SOIL=new Uint8Array(2048);[1,2,ID('Podzol'),ID('Mycélium'),ID('Terre grossière'),ID('Terre labourée'),ID('Argile')].forEach(i=>{if(i>0)SOIL[i]=1});
+const SOIL=new Uint8Array(2048);[1,2,4,ID('Sable rouge'),ID('Podzol'),ID('Mycélium'),ID('Terre grossière'),ID('Terre labourée'),ID('Argile')].forEach(i=>{if(i>0)SOIL[i]=1});
 const BAMBOOSOIL=new Uint8Array(2048);for(let i=0;i<2048;i++)BAMBOOSOIL[i]=SOIL[i];BAMBOOSOIL[4]=1;BAMBOOSOIL[13]=1;
 let VAGUE=0;
 {
@@ -1651,6 +1653,53 @@ function emitModel(g,boxes,lx,y,lz,EM,b,LK){
       g.i.push(base,base+1,base+2,base,base+2,base+3);
     }
   }
+}
+/* ---------- MINI-CARTE ---------- */
+const MMR=44,MMN=MMR*2+1;
+const mmEl=document.getElementById('mmap'),mmX=mmEl.getContext('2d');
+const mmOff=document.createElement('canvas');mmOff.width=MMN;mmOff.height=MMN;
+const mmO=mmOff.getContext('2d'),mmImg=mmO.createImageData(MMN,MMN);
+const mmCol={};let mmOn=true,mmLast=0;
+function mmColor(b){
+  if(mmCol[b])return mmCol[b];
+  let c=[120,120,120];
+  if(b===WATER)c=[50,100,200];
+  else if(DEF[b]){
+    try{
+      const t=DEF[b].t,id=actx.getImageData((t%TW)*TS,Math.floor(t/TW)*TS,TS,TS).data;let r=0,g=0,bl=0,n=0;
+      for(let i=0;i<id.length;i+=4)if(id[i+3]>128){r+=id[i];g+=id[i+1];bl+=id[i+2];n++}
+      if(n)c=[r/n,g/n,bl/n];
+    }catch(e){}
+  }
+  return mmCol[b]=c;
+}
+function mmapTick(now){
+  if(!mmOn||mode!=='game'){mmEl.style.display='none';return}
+  mmEl.style.display='block';
+  if(now-mmLast<350)return;mmLast=now;
+  const px=Math.floor(P.x),pz=Math.floor(P.z),hs=new Int16Array(MMN*MMN),bs=new Uint16Array(MMN*MMN);
+  for(let j=0;j<MMN;j++)for(let i=0;i<MMN;i++){
+    const x=px-MMR+i,z=pz-MMR+j,ch=chunkMap.get(ckey(x>>4,z>>4));
+    if(!ch){bs[j*MMN+i]=0;continue}
+    const lx=x&15,lz=z&15;
+    for(let y=Math.min(H-1,ch.maxY);y>=0;y--){const b=ch.d[(y*CS+lz)*CS+lx];if(b){bs[j*MMN+i]=b;hs[j*MMN+i]=y;break}}
+  }
+  const dd=mmImg.data;
+  for(let j=0;j<MMN;j++)for(let i=0;i<MMN;i++){
+    const k=j*MMN+i,b=bs[k],o=k*4;
+    if(!b){dd[o]=18;dd[o+1]=24;dd[o+2]=40;dd[o+3]=255;continue}
+    const c=mmColor(b);let s=1;
+    if(b!==WATER){const w=i>0&&bs[k-1]?hs[k-1]:hs[k],n=j>0&&bs[k-MMN]?hs[k-MMN]:hs[k];s=Math.max(.6,Math.min(1.35,1+((hs[k]-w)+(hs[k]-n))*.09))}
+    dd[o]=Math.min(255,c[0]*s);dd[o+1]=Math.min(255,c[1]*s);dd[o+2]=Math.min(255,c[2]*s);dd[o+3]=255;
+  }
+  mmO.putImageData(mmImg,0,0);
+  const W=mmEl.width;mmX.imageSmoothingEnabled=false;mmX.clearRect(0,0,W,W);
+  const sc=W/MMN,fx=P.x-px,fz=P.z-pz;
+  mmX.drawImage(mmOff,0,0,W,W);
+  mmX.save();mmX.translate((MMR+fx)*sc,(MMR+fz)*sc);mmX.rotate(-P.yaw);
+  mmX.beginPath();mmX.moveTo(0,-8);mmX.lineTo(5.5,6);mmX.lineTo(0,3);mmX.lineTo(-5.5,6);mmX.closePath();
+  mmX.fillStyle='#ff3030';mmX.fill();mmX.lineWidth=1.5;mmX.strokeStyle='#fff';mmX.stroke();mmX.restore();
+  mmX.fillStyle='#fff';mmX.font='bold 11px sans-serif';mmX.fillText('N',W/2-4,12);
 }
 /* ---------- VAGUES ---------- */
 let WAVEC=new Set();
@@ -3747,6 +3796,7 @@ function frame(now){
   requestAnimationFrame(frame);
   let dt=(now-last)/1000;last=now;if(dt>.05)dt=.05;
   sndGate();
+  try{mmapTick(now)}catch(e){}
   if(mode!=='game')return;
   if(active&&!invOpen){ensureNear();update(dt)}
   frameN++;
@@ -5204,7 +5254,7 @@ function runCommand0(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /annuler (ou Ctrl+Z) · /creer_plage (dans l\'eau, face à la rive) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /annuler (ou Ctrl+Z) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
@@ -5295,6 +5345,7 @@ function runCommand0(line){
       if(!sp){say('Animal inconnu. Tapez /animaux pour la liste.','#ff8a8a');break}
       if(spawnAtHit(sp.id,n))say(sp.n+' ajouté.','#8be28b');
       break;}
+    case 'carte':case 'minicarte':{mmOn=!mmOn;say(mmOn?'Carte affichée.':'Carte masquée.','#8be28b');break}
     case 'creer_plage':case 'plage':{makeBeach();break}
     case 'lampadaires':case 'lampadaire':case 'reseau':case 'creer_reseau':{
       if(!cur)break;
