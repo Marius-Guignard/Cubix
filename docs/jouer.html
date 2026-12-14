@@ -3757,24 +3757,42 @@ function mergeTpl(grp){
   return out;
 }
 function mkSap(kind){
-  const a=[],GR=[0x1f6b34,0x2a8040,0x36964a];
-  const tiers=kind==0?[[.2,.6,.98],[.5,.6,.84],[.78,.55,.7]]:kind==1?[[-.05,.55,.66],[.22,.6,.58],[.5,.6,.5]]:[[-.05,.55,.54],[.2,.55,.44],[.45,.5,.34],[.68,.42,.22]];
-  if(kind==0){a.push(pCyl(0x6a4426,.1,.12,.35,0,.17,0))}
-  else{a.push(pCyl(0x6a4426,.07,.08,1.02,0,.5,0))}
-  tiers.forEach((q,i)=>{
-    const c=new THREE.Mesh(shG(new THREE.ConeGeometry(q[2],q[1],14,1),GR[(i+kind)%3]),PMAT);c.position.y=q[0]+q[1]/2;a.push(c);
-    const sk=new THREE.Mesh(shG(new THREE.CylinderGeometry(q[2]*.9,q[2]*1.02,.05,14),0xf2f6f8),PMAT);sk.position.y=q[0]+.02;a.push(sk);
+  const a=[],GR=[0x143f22,0x1c5230,0x24663a,0x185a2c];
+  let sd=kind*977+13;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  const R=y=>kind==0?1.0-.28*y:kind==1?.66-.1*y:Math.max(.02,.5*(1-y/.97));
+  const ybs=kind==0?[.22,.42,.62,.82]:kind==1?[-.08,.12,.32,.52,.72]:[-.08,.12,.32,.52,.7];
+  if(kind==0)a.push(pCyl(0x5a3a1c,.1,.13,.4,0,.2,0));else a.push(pCyl(0x5a3a1c,.07,.08,1.02,0,.5,0));
+  ybs.forEach((yb,i)=>{
+    const r=kind==2?Math.max(.1,R(yb)+.05-(i==4?.1:0)):R(yb)+.07,h=.5;
+    const c=new THREE.Mesh(shG(new THREE.ConeGeometry(r,h,18,1),GR[(i+kind)%4]),PMAT);c.position.y=yb+h/2;a.push(c);
   });
-  const oc=[0xdc2828,0xf5c83c,0x3c6edc,0xf078be,0xdc2828,0xf5c83c];
-  tiers.forEach((q,i)=>{for(let k=0;k<3;k++){
-    const an=k*2.1+i*1.3+kind*.7,t=.25+((k+i)%2)*.2,y=q[0]+q[1]*t,r=q[2]*(1-t)+.03;
-    a.push(pSph(oc[(k+i*2+kind)%6],.045,1,1,1,Math.cos(an)*r,y,Math.sin(an)*r));}});
+  const oc=[0xd42a2a,0xe8b04a,0xdfe4ea,0xf3e9d6,0xe27a30,0xb81e24,0xe8b04a,0xd42a2a];
+  let k=0;
+  ybs.forEach((yb,i)=>{const n=kind==2&&i==4?2:5;for(let q=0;q<n;q++){
+    const an=q*(6.283/n)+i*.9+rnd()*.5,rr=Math.max(.04,R(yb)+.07)*.9,y=yb+.06+rnd()*.12,rad=.07+rnd()*.025;
+    if(kind==2&&yb+.06>.8)continue;
+    a.push(pSph(oc[k++%8],rad,1,1,1,Math.cos(an)*rr,y,Math.sin(an)*rr));a.push(pSph(0xe8c060,.018,1,1,1,Math.cos(an)*rr,y+rad,Math.sin(an)*rr))}});
+  const top=kind==2?.9:1.0,N=kind==2?34:46;
+  for(let t=0;t<N;t++){const f=t/N,y=f*top,an=f*6.283*2.2+kind,rr=R(y)*.93+.05;a.push(pSph(0xf0d890,.024,1,1,1,Math.cos(an)*rr,y,Math.sin(an)*rr))}
+  for(let t=0;t<(kind==2?9:14);t++){const y=rnd()*(kind==2?.85:1),an=rnd()*6.283,rr=R(y)*.8+.05;const lt=pSph(0xfff2b8,.02,1,1,1,Math.cos(an)*rr,y,Math.sin(an)*rr);lt.material=PMATG;a.push(lt)}
+  if(kind==0){
+    const gift=(x,z,w,hh,d,hex,rib,ry)=>{
+      const g=[];
+      const b=new THREE.Mesh(shG(new THREE.BoxGeometry(w,hh,d),hex),PMAT);b.position.y=hh/2;g.push(b);
+      const r1=new THREE.Mesh(shG(new THREE.BoxGeometry(w+.01,hh+.01,.05),rib),PMAT);r1.position.y=hh/2;g.push(r1);
+      const r2=new THREE.Mesh(shG(new THREE.BoxGeometry(.05,hh+.01,d+.01),rib),PMAT);r2.position.y=hh/2;g.push(r2);
+      g.push(pSph(rib,.05,1.5,.7,1,0,hh+.02,0));
+      const G=pGrp(g);G.position.set(x,0,z);G.rotation.y=ry;a.push(G)};
+    gift(.82,.25,.3,.26,.3,0xc8a070,0xc01c24,.4);gift(-.78,.4,.26,.2,.26,0xe8e4dc,0xc01c24,-.3);
+    gift(.3,-.85,.28,.3,.28,0xc0302a,0xe8c060,.2);gift(-.4,-.8,.3,.18,.3,0xa04a38,0xe8e4dc,.7);gift(.15,.95,.24,.22,.24,0xd6b070,0xb01820,-.5);
+  }
   if(kind==2){
+    a.push(pSph(0xd42a2a,.07,1.8,1,.8,-.1,.86,0));a.push(pSph(0xd42a2a,.07,1.8,1,.8,.1,.86,0));a.push(pSph(0xb01820,.045,1,1,1,0,.86,0));
     const sh=new THREE.Shape(),n=5;
-    for(let i=0;i<n*2;i++){const rr=i%2?.09:.2,an=i*Math.PI/n+Math.PI/2;const x=Math.cos(an)*rr,y=Math.sin(an)*rr;i?sh.lineTo(x,y):sh.moveTo(x,y)}
+    for(let i=0;i<n*2;i++){const rr=i%2?.11:.26,an=i*Math.PI/n+Math.PI/2;const x=Math.cos(an)*rr,y=Math.sin(an)*rr;i?sh.lineTo(x,y):sh.moveTo(x,y)}
     sh.closePath();
-    const sg=new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:false});sg.translate(0,0,-.03);
-    const st=new THREE.Mesh(shG(sg,0xffe25a),PMATG);st.position.y=1.0;a.push(st);
+    const sg=new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:true,bevelSize:.015,bevelThickness:.015,bevelSegments:1});sg.translate(0,0,-.03);
+    const st=new THREE.Mesh(shG(sg,0xe8d890),PMATG);st.position.y=1.08;a.push(st);const st2=st.clone();st2.rotation.y=Math.PI/2;a.push(st2);
   }
   return mergeTpl(pGrp(a));
 }
