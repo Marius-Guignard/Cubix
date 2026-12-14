@@ -1329,12 +1329,21 @@ atlasTex.magFilter=THREE.NearestFilter;atlasTex.minFilter=THREE.NearestFilter;at
 const mem={};
 const UNDO={st:[],cur:null,merge:false};
 function lsGet(k){let v=null;try{v=localStorage.getItem(k)}catch(_){}return v!==null?v:(mem[k]||null)}
-function lsSet(k,v){mem[k]=v;try{localStorage.setItem(k,v)}catch(_){}}
+let lsFailAt=-1e9;
+function lsSet(k,v){mem[k]=v;if(performance.now()-lsFailAt<60000)return false;try{localStorage.setItem(k,v);return true}catch(_){lsFailAt=performance.now();return false}}
 let worlds=[];try{worlds=JSON.parse(lsGet('cubix_worlds')||'[]')}catch(_){worlds=[]}
 if(!Array.isArray(worlds))worlds=[];
 const mset={creative:true,damage:false};
 try{Object.assign(mset,JSON.parse(lsGet('cubix_set')||'{}'))}catch(_){}
-function saveWorlds(){lsSet('cubix_worlds',JSON.stringify(worlds))}
+const wsCache=new Map();
+function saveWorlds(){
+  const inGame=typeof mode!=='undefined'&&mode==='game'&&typeof cur!=='undefined'&&cur;
+  if(!inGame)wsCache.clear();
+  const parts=worlds.map(w=>{
+    if(!inGame||w===cur)return JSON.stringify(w);
+    let c=wsCache.get(w.id);if(!c||c.o!==w){c={o:w,s:JSON.stringify(w)};wsCache.set(w.id,c)}return c.s});
+  lsSet('cubix_worlds','['+parts.join(',')+']');
+}
 function saveSet(){lsSet('cubix_set',JSON.stringify(mset))}
 function strSeed(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h|0}
 function makeWorld(name,seedText){
@@ -1603,6 +1612,11 @@ function gatherEmitters(ch){
       if(x>-GR&&x<CS+GR&&z>-GR&&z<CS+GR)out.push([x+.5,e[1]+.5,z+.5,e[3]]);
     }
   }
+  if(out.length>60){
+    const cell=new Map();
+    for(const e of out){const k=((Math.floor(e[0]/2)+64)*256+Math.floor(e[2]/2)+64)*512+Math.floor(e[1]/2);const c=cell.get(k);if(!c||e[3]>c[3])cell.set(k,e)}
+    return Array.from(cell.values());
+  }
   return out;
 }
 function lineClear(LK,sx,sy,sz,ex,ey,ez,skipE){
@@ -1618,19 +1632,30 @@ function lineClear(LK,sx,sy,sz,ex,ey,ez,skipE){
 }
 function glowAt(EM,x,y,z,own,LK,fc){
   let g=own?1:0;
-  for(let i=0;i<EM.length;i++){
-    const e=EM[i],dx=e[0]-x,dy=e[1]-y,dz=e[2]-z,d2=dx*dx+dy*dy+dz*dz;
-    if(d2>=GR*GR)continue;
-    const d=Math.sqrt(d2);
-    const v=e[3]>=.95?(d<=10?e[3]:e[3]*Math.pow(1-(d-10)/(GR-10),1.5)):(d>=12?0:e[3]*Math.pow(1-d/12,1.3));
-    if(v<=g)continue;
-    if(LK&&d>1.2){
-      let sx=x,sy=y,sz=z;
-      if(fc){sx+=(fc[3]-x)*.25+fc[0]*.1;sy+=(fc[4]-y)*.25+fc[1]*.1;sz+=(fc[5]-z)*.25+fc[2]*.1}
-      else{sx+=dx/d*.12;sy+=dy/d*.12;sz+=dz/d*.12}
-      if(!lineClear(LK,sx,sy,sz,e[0],e[1],e[2],.9))continue;
+  if(g>=1)return 1;
+  let lists;
+  if(EM.length>40){
+    let G=EM.g;
+    if(!G){G=EM.g=new Map();for(const e of EM){const k=(Math.floor(e[0]/14)+512)*1024+Math.floor(e[2]/14)+512;let l=G.get(k);if(!l)G.set(k,l=[]);l.push(e)}}
+    lists=[];const cx=Math.floor(x/14),cz=Math.floor(z/14);
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=G.get((cx+a+512)*1024+cz+b+512);if(l)lists.push(l)}
+  }else lists=[EM];
+  for(let li=0;li<lists.length;li++){
+    const L=lists[li];
+    for(let i=0;i<L.length;i++){
+      const e=L[i],dx=e[0]-x,dy=e[1]-y,dz=e[2]-z,d2=dx*dx+dy*dy+dz*dz;
+      if(d2>=GR*GR)continue;
+      const d=Math.sqrt(d2);
+      const v=e[3]>=.95?(d<=10?e[3]:e[3]*Math.pow(1-(d-10)/(GR-10),1.5)):(d>=12?0:e[3]*Math.pow(1-d/12,1.3));
+      if(v<=g)continue;
+      if(LK&&d>1.2){
+        let sx=x,sy=y,sz=z;
+        if(fc){sx+=(fc[3]-x)*.25+fc[0]*.1;sy+=(fc[4]-y)*.25+fc[1]*.1;sz+=(fc[5]-z)*.25+fc[2]*.1}
+        else{sx+=dx/d*.12;sy+=dy/d*.12;sz+=dz/d*.12}
+        if(!lineClear(LK,sx,sy,sz,e[0],e[1],e[2],.9))continue;
+      }
+      g=v;
     }
-    g=v;
   }
   return g;
 }
@@ -3920,7 +3945,7 @@ function frame(now){
   renderer.render(scene,camera);
   drawTowers();
   if(nameTimer>0){nameTimer-=dt;nameEl.style.opacity=Math.min(1,nameTimer*2)}
-  saveT+=dt;if(saveT>5){saveT=0;if(needSave)saveNow()}
+  saveT+=dt;if(saveT>12){saveT=0;if(needSave)saveNow()}
   fpsA+=dt;fpsN++;
   if(fpsA>.5){
     fps=Math.round(fpsN/fpsA);fpsA=0;fpsN=0;
