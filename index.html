@@ -1257,6 +1257,14 @@ let VAGUE=0;
   const wt=newTile(()=>[240,240,236]),rt=newTile(()=>[215,55,45]),gt2=newTile(()=>[120,125,135]),yt=newTile(()=>[255,230,90]);
   VAGUE=regPlant('Mer','Vague (bouée à vagues)',vi,[[3,0,3,13,5,13,wt],[4,5,4,12,8,12,rt],[7,8,7,9,13,9,gt2],[6.5,13,6.5,9.5,15,9.5,yt]]);
 }
+let JLAN=0,JLANON=0;
+{
+  JLAN=reg('Électricité','Lanterne japonaise',PROPT,PROPT,PROPT,true);
+  JLANON=reg(null,'Lanterne japonaise (allumée)',PROPT,PROPT,PROPT,true);
+  PASSB[JLAN]=1;PASSB[JLANON]=1;ITEMOF[JLANON]=JLAN;EMIT[JLANON]=.95;
+  ELEC[JLAN]=2;ELEC[JLANON]=2;ELP[JLAN]=JLANON;ELPR[JLANON]=JLAN;
+  INV['Lumière'].push(JLAN);
+}
 INV['Fleurs']=INV['Fleurs'];
 if(nextTile>TW*TR)throw new Error('atlas plein');
 
@@ -3685,6 +3693,7 @@ function xwClear(){xwM.forEach(g=>scene.remove(g));xwM.clear()}
 const PROPB={},propM=new Map(),PROPTPL={};
 let propList=[],propScanT=0;
 const PMAT=new THREE.MeshBasicMaterial({vertexColors:true});
+const PMATG=new THREE.MeshBasicMaterial({vertexColors:true,fog:false});
 function shG(g,hex){
   const c=new THREE.Color(hex),n=g.attributes.normal,cnt=n.count,arr=new Float32Array(cnt*3);
   for(let i=0;i<cnt;i++){const d=n.getX(i)*-.4+n.getY(i)*.8+n.getZ(i)*.45,sh=.58+.42*Math.max(0,d);arr[i*3]=c.r*sh;arr[i*3+1]=c.g*sh;arr[i*3+2]=c.b*sh}
@@ -3693,6 +3702,29 @@ function shG(g,hex){
 function pSph(hex,r,sx,sy,sz,x,y,z){const mm=new THREE.Mesh(shG(new THREE.SphereGeometry(r,14,10),hex),PMAT);mm.scale.set(sx,sy,sz);mm.position.set(x,y,z);return mm}
 function pCyl(hex,r0,r1,h,x,y,z,rx,rz){const mm=new THREE.Mesh(shG(new THREE.CylinderGeometry(r0,r1,h,10),hex),PMAT);mm.position.set(x,y,z);mm.rotation.set(rx||0,0,rz||0);return mm}
 function pGrp(arr){const g=new THREE.Group();arr.forEach(o=>g.add(o));return g}
+function mkChochin(lit){
+  const red=lit?0xff4a36:0xa8222a,rib=lit?0xd02a20:0x6e1218,blk=0x16161a,gold=0xd9b24a,cream=lit?0xfff0b8:0xcdb98a;
+  const prof=[[.075,0],[.13,.03],[.2,.1],[.255,.22],[.275,.36],[.255,.5],[.2,.62],[.13,.69],[.085,.72]];
+  const rAt=y=>{for(let i=1;i<prof.length;i++){if(y<=prof[i][1]){const t=(y-prof[i-1][1])/(prof[i][1]-prof[i-1][1]);return prof[i-1][0]+(prof[i][0]-prof[i-1][0])*t}}return prof[prof.length-1][0]};
+  const pts=prof.map(q=>new THREE.Vector2(q[0],q[1]));
+  const body=new THREE.Mesh(shG(new THREE.LatheGeometry(pts,28),red),PMAT);body.position.y=.14;
+  const arr=[body];
+  for(let i=0;i<9;i++){
+    const y=.04+i*.08,r=rAt(y)+.004;
+    const t=new THREE.Mesh(shG(new THREE.TorusGeometry(r,.0075,5,32),rib),PMAT);t.rotation.x=Math.PI/2;t.position.y=.14+y;arr.push(t);
+  }
+  arr.push(pCyl(blk,.11,.1,.07,0,.12,0));arr.push(pCyl(gold,.115,.115,.012,0,.158,0));
+  arr.push(pCyl(blk,.1,.11,.07,0,.89,0));arr.push(pCyl(gold,.105,.105,.012,0,.853,0));
+  arr.push(pCyl(blk,.012,.012,.1,0,.97,0));
+  const hk=new THREE.Mesh(shG(new THREE.TorusGeometry(.03,.007,5,14),gold),PMAT);hk.position.y=1.03;arr.push(hk);
+  // emblème (mitsudomoé simplifié) devant
+  const disc=pCyl(cream,.115,.115,.012,0,.5,.262,Math.PI/2,0);arr.push(disc);
+  for(let i=0;i<3;i++){const an=i*2.094+.4,x=Math.cos(an)*.05,y=.5+Math.sin(an)*.05;arr.push(pSph(lit?0xe83a2a:0x9a2a24,.03,1,1,.5,x,y,.272))}
+  // pompon / gland
+  arr.push(pCyl(gold,.012,.012,.05,0,.095,0));arr.push(pSph(gold,.022,1,1.4,1,0,.06,0));
+  for(let i=0;i<6;i++){const an=i*1.047;arr.push(pCyl(lit?0xf2d27a:0xb89a52,.004,.004,.11,Math.cos(an)*.018,-.0,Math.sin(an)*.018))}
+  const gg=pGrp(arr);if(lit)gg.traverse(o=>{if(o.isMesh)o.material=PMATG});return gg;
+}
 const STEM=0x5a3a1a,LEAF=0x4a9a3a;
 const PBUILD={
   'Pomme':()=>pGrp([pSph(0xd62828,.2,1,.92,1,0,.19,0),pCyl(STEM,.014,.014,.09,0,.41,0),pSph(LEAF,.05,1.7,.3,.8,.05,.4,0)]),
@@ -3711,10 +3743,12 @@ const PBUILD={
   'Carotte':()=>pGrp([pCyl(0xf0821e,.075,.005,.44,.0,.08,0,0,Math.PI/2),pCyl(0x3c9a3a,.01,.03,.14,-.27,.12,0,0,Math.PI/2-.2),pCyl(0x3c9a3a,.01,.03,.14,-.27,.1,.03,0,Math.PI/2+.1),pCyl(0x4aa83a,.01,.03,.12,-.26,.1,-.03,0,Math.PI/2)]),
   'Salade':()=>pGrp([pSph(0x46963a,.22,1,.8,1,0,.16,0),pSph(0x6ec446,.17,1,.9,1,0,.22,0),pSph(0xa0d76e,.11,1,1,1,0,.26,0)]),
   'Concombre':()=>pGrp([pCyl(0x3c8c32,.07,.07,.4,0,.08,0,0,Math.PI/2),pSph(0x3c8c32,.07,1,1,1,-.2,.08,0),pSph(0x3c8c32,.07,1,1,1,.2,.08,0),pSph(0x9ad06a,.012,1,1,1,0,.15,.02)]),
+  'Lanterne japonaise':()=>mkChochin(false),
+  'Lanterne japonaise (allumée)':()=>mkChochin(true),
   'Courgette':()=>pGrp([pCyl(0x2a7032,.065,.075,.44,0,.08,0,0,Math.PI/2),pSph(0x2a7032,.075,1,1,1,.22,.08,0),pSph(0x2a7032,.065,1,1,1,-.22,.08,0),pCyl(0x1c5a24,.02,.03,.07,-.27,.1,0,0,Math.PI/2)])
 };
 for(const n in PBUILD){const id=NAMES.indexOf(n);if(id>0){PROPB[id]=PBUILD[n];MODELS[id]=[[3,0,3,13,12,13,PROPT]]}}
-const FOODE={};
+const FOODE={};FOODE[JLAN]='🏮';FOODE[JLANON]='🏮';
 {const em={'Pomme':'🍎','Banane':'🍌','Orange':'🍊','Poire':'🍐','Raisins':'🍇','Citron':'🍋','Clémentine':'🍊','Kiwi':'🥝','Pêche':'🍑','Fraise':'🍓','Tomate':'🍅','Pomme de terre':'🥔','Oignon':'🧅','Carotte':'🥕','Salade':'🥬','Concombre':'🥒','Courgette':'🥒','Pain':'🥖','Œufs':'🥚','Lait':'🥛','Fromage':'🧀','Beurre':'🧈','Confiture':'🍯','Pâtes':'🍝','Riz':'🍚','Biscuits':'🍪','Chocolat':'🍫',"Bouteille d'eau":'💧',"Jus d'orange":'🧃','Café':'☕','Thé':'🍵'};
  INV['Nourriture'].forEach(i=>{if(em[NAMES[i]])FOODE[i]=em[NAMES[i]]})}
 function propScan(){
