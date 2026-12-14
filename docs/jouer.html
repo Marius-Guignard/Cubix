@@ -1265,6 +1265,11 @@ let JLAN=0,JLANON=0;
   ELEC[JLAN]=2;ELEC[JLANON]=2;ELP[JLAN]=JLANON;ELPR[JLANON]=JLAN;
   INV['Lumière'].push(JLAN);
 }
+let SAPB=0,SAPM=0,SAPT=0,SAPH=4;
+{ SAPB=ID('Sapin de Noël');SAPT=ID('Sapin de Noël haut');
+  SAPM=regPlant(null,'Sapin de Noël milieu',PROPT,[[6.5,0,6.5,9.5,16,9.5,PROPT]]);
+  PASSB[SAPM]=0;ITEMOF[SAPM]=SAPB;
+  try{const q=parseInt(localStorage.getItem('cubix_saph'));if(q>=2&&q<=16)SAPH=q}catch(e){} }
 INV['Fleurs']=INV['Fleurs'];
 if(nextTile>TW*TR)throw new Error('atlas plein');
 
@@ -2702,6 +2707,7 @@ function doAction0(button,first){
       if(id===SPKID)spkRemove(h.x,h.y,h.z);
       if(id===METSIGN)removeMetroSign(h.x,h.y,h.z);
       {const bo=BEDOTH[id];if(bo&&get(h.x+bo[0],h.y,h.z+bo[1])===bo[2])setBlock(h.x+bo[0],h.y,h.z+bo[1],0)}
+      if(SAPM&&(id===SAPB||id===SAPM||id===SAPT)){let y0=h.y;while(y0>0&&(get(h.x,y0-1,h.z)===SAPM||get(h.x,y0-1,h.z)===SAPB))y0--;let yy=y0;while(yy<H&&(get(h.x,yy,h.z)===SAPB||get(h.x,yy,h.z)===SAPM||get(h.x,yy,h.z)===SAPT)){if(yy!==h.y)setBlock(h.x,yy,h.z,0);yy++}id=SAPB}
       if(ITEMOF[id])id=ITEMOF[id];
       if(BASEOF[id]){const bs=BASEOF[id];id=bs;if(get(h.x,h.y-1,h.z)===bs)setBlock(h.x,h.y-1,h.z,0)}
       else if(TOPOF[id]&&get(h.x,h.y+1,h.z)===TOPOF[id])setBlock(h.x,h.y+1,h.z,0);
@@ -2748,6 +2754,7 @@ function doAction0(button,first){
     if(ty>=0&&ty<H&&(t===0||ISW[t]||LV[t])&&!hitsPlayer(tx,ty,tz)){
       if(id===METSIGN&&!stopNear(tx,ty,tz)){if(first)say('🚇 Le panneau de métro se pose à moins de 3 blocs d\'un arrêt de métro.','#ff8a8a');return}
       if(!creative){if(!(bag[id]>0))return;bag[id]--;refreshSlots()}
+      if(id===SAPB){let ok=ty+SAPH<=H;for(let k=1;ok&&k<SAPH;k++){const t2=get(tx,ty+k,tz);if(!(t2===0||ISW[t2]))ok=false}if(ok){setBlock(tx,ty,tz,SAPB);for(let k=1;k<SAPH-1;k++)setBlock(tx,ty+k,tz,SAPM);setBlock(tx,ty+SAPH-1,tz,SAPT)}else{say('🎄 Pas assez de place : le sapin fait '+SAPH+' blocs de haut (/sapin N pour changer).','#ff8a8a');if(!creative){bag[id]++;refreshSlots()}}return}
       if(TOPOF[id]){const t2=get(tx,ty+1,tz);if(ty+1<H&&(t2===0||ISW[t2])){setBlock(tx,ty,tz,id);setBlock(tx,ty+1,tz,TOPOF[id])}else if(!creative){bag[id]++;refreshSlots()}return}
       let pid=id;
       if(id===ELGOFF&&h.ny>0){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw);let k=Math.abs(fx)>Math.abs(fz)?1:0;
@@ -3749,6 +3756,28 @@ function mergeTpl(grp){
   });
   return out;
 }
+function mkSap(kind){
+  const a=[],GR=[0x1f6b34,0x2a8040,0x36964a];
+  const tiers=kind==0?[[.2,.6,.98],[.5,.6,.84],[.78,.55,.7]]:kind==1?[[-.05,.55,.66],[.22,.6,.58],[.5,.6,.5]]:[[-.05,.55,.54],[.2,.55,.44],[.45,.5,.34],[.68,.42,.22]];
+  if(kind==0){a.push(pCyl(0x6a4426,.1,.12,.35,0,.17,0))}
+  else{a.push(pCyl(0x6a4426,.07,.08,1.02,0,.5,0))}
+  tiers.forEach((q,i)=>{
+    const c=new THREE.Mesh(shG(new THREE.ConeGeometry(q[2],q[1],14,1),GR[(i+kind)%3]),PMAT);c.position.y=q[0]+q[1]/2;a.push(c);
+    const sk=new THREE.Mesh(shG(new THREE.CylinderGeometry(q[2]*.9,q[2]*1.02,.05,14),0xf2f6f8),PMAT);sk.position.y=q[0]+.02;a.push(sk);
+  });
+  const oc=[0xdc2828,0xf5c83c,0x3c6edc,0xf078be,0xdc2828,0xf5c83c];
+  tiers.forEach((q,i)=>{for(let k=0;k<3;k++){
+    const an=k*2.1+i*1.3+kind*.7,t=.25+((k+i)%2)*.2,y=q[0]+q[1]*t,r=q[2]*(1-t)+.03;
+    a.push(pSph(oc[(k+i*2+kind)%6],.045,1,1,1,Math.cos(an)*r,y,Math.sin(an)*r));}});
+  if(kind==2){
+    const sh=new THREE.Shape(),n=5;
+    for(let i=0;i<n*2;i++){const rr=i%2?.09:.2,an=i*Math.PI/n+Math.PI/2;const x=Math.cos(an)*rr,y=Math.sin(an)*rr;i?sh.lineTo(x,y):sh.moveTo(x,y)}
+    sh.closePath();
+    const sg=new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:false});sg.translate(0,0,-.03);
+    const st=new THREE.Mesh(shG(sg,0xffe25a),PMATG);st.position.y=1.0;a.push(st);
+  }
+  return mergeTpl(pGrp(a));
+}
 const IRON=0x7a3b22,IRON2=0x5e2c19,IRONL=0x93502f;
 function pLathe(hex,prof,seg){return new THREE.Mesh(shG(new THREE.LatheGeometry(prof.map(q=>new THREE.Vector2(q[0],q[1])),seg||24),hex),PMAT)}
 function pTor(hex,R,r,y,sg){const t=new THREE.Mesh(shG(new THREE.TorusGeometry(R,r,6,sg||20),hex),PMAT);t.rotation.x=Math.PI/2;t.position.y=y;return t}
@@ -3801,6 +3830,9 @@ const PBUILD={
   'Carotte':()=>pGrp([pCyl(0xf0821e,.075,.005,.44,.0,.08,0,0,Math.PI/2),pCyl(0x3c9a3a,.01,.03,.14,-.27,.12,0,0,Math.PI/2-.2),pCyl(0x3c9a3a,.01,.03,.14,-.27,.1,.03,0,Math.PI/2+.1),pCyl(0x4aa83a,.01,.03,.12,-.26,.1,-.03,0,Math.PI/2)]),
   'Salade':()=>pGrp([pSph(0x46963a,.22,1,.8,1,0,.16,0),pSph(0x6ec446,.17,1,.9,1,0,.22,0),pSph(0xa0d76e,.11,1,1,1,0,.26,0)]),
   'Concombre':()=>pGrp([pCyl(0x3c8c32,.07,.07,.4,0,.08,0,0,Math.PI/2),pSph(0x3c8c32,.07,1,1,1,-.2,.08,0),pSph(0x3c8c32,.07,1,1,1,.2,.08,0),pSph(0x9ad06a,.012,1,1,1,0,.15,.02)]),
+  'Sapin de Noël':()=>mkSap(0),
+  'Sapin de Noël milieu':()=>mkSap(1),
+  'Sapin de Noël haut':()=>mkSap(2),
   'Lampadaire':()=>mkLampBase(),
   'Lampadaire haut':()=>mkLampTop(true),
   'Lampadaire haut (éteint)':()=>mkLampTop(false),
@@ -3808,7 +3840,7 @@ const PBUILD={
   'Lanterne japonaise (allumée)':()=>mkChochin(true),
   'Courgette':()=>pGrp([pCyl(0x2a7032,.065,.075,.44,0,.08,0,0,Math.PI/2),pSph(0x2a7032,.075,1,1,1,.22,.08,0),pSph(0x2a7032,.065,1,1,1,-.22,.08,0),pCyl(0x1c5a24,.02,.03,.07,-.27,.1,0,0,Math.PI/2)])
 };
-for(const n in PBUILD){const id=NAMES.indexOf(n);if(id>0){PROPB[id]=PBUILD[n];MODELS[id]=[[3,0,3,13,12,13,PROPT]]}}
+for(const n in PBUILD){const id=NAMES.indexOf(n);if(id>0){PROPB[id]=PBUILD[n];MODELS[id]=[[3,0,3,13,(id===SAPB||id===SAPM||id===SAPT)?16:12,13,PROPT]]}}
 const FOODE={};FOODE[JLAN]='🏮';FOODE[JLANON]='🏮';
 {const em={'Pomme':'🍎','Banane':'🍌','Orange':'🍊','Poire':'🍐','Raisins':'🍇','Citron':'🍋','Clémentine':'🍊','Kiwi':'🥝','Pêche':'🍑','Fraise':'🍓','Tomate':'🍅','Pomme de terre':'🥔','Oignon':'🧅','Carotte':'🥕','Salade':'🥬','Concombre':'🥒','Courgette':'🥒','Pain':'🥖','Œufs':'🥚','Lait':'🥛','Fromage':'🧀','Beurre':'🧈','Confiture':'🍯','Pâtes':'🍝','Riz':'🍚','Biscuits':'🍪','Chocolat':'🍫',"Bouteille d'eau":'💧',"Jus d'orange":'🧃','Café':'☕','Thé':'🍵'};
  INV['Nourriture'].forEach(i=>{if(em[NAMES[i]])FOODE[i]=em[NAMES[i]]})}
@@ -5531,7 +5563,7 @@ function runCommand0(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /annuler (ou Ctrl+Z) · /vagues 1-4 (puissance) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say('Commandes : /sapin N (hauteur du sapin) · /annuler (ou Ctrl+Z) · /vagues 1-4 (puissance) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /lampadaires (réseau : tes lampadaires commandés par ton dernier interrupteur) · /defaire_reseau · /sortir_du_reseau (lampadaire visé) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
@@ -5622,6 +5654,7 @@ function runCommand0(line){
       if(!sp){say('Animal inconnu. Tapez /animaux pour la liste.','#ff8a8a');break}
       if(spawnAtHit(sp.id,n))say(sp.n+' ajouté.','#8be28b');
       break;}
+    case 'sapin':{const n=parseInt(args[0]);if(!(n>=2&&n<=16)){say('🎄 Hauteur du sapin : '+SAPH+' blocs. Utilise /sapin 2 à 16 (ex. /sapin 4).','#9fe3a0');break}SAPH=n;try{localStorage.setItem('cubix_saph',String(n))}catch(e){}say('🎄 Les prochains sapins feront '+n+' blocs de haut.','#9fe3a0');break}
     case 'vagues':case 'vague':{const n=Math.max(1,Math.min(4,parseInt(args[0])||0));if(!args[0]||!(parseInt(args[0])>0)){say('Utilise /vagues 1 à 4 (puissance de toutes tes bouées), ou clic droit sur une bouée.','#ff8a8a');break}(cur.waves||[]).forEach(e=>e[3]=n);waveSig='';waveRecalc(true);say('Vagues : puissance '+n+' / 4','#8be28b');break}
     case 'carte':case 'minicarte':{mmOn=!mmOn;say(mmOn?'Carte affichée.':'Carte masquée.','#8be28b');break}
     case 'creer_plage':case 'plage':{makeBeach();break}
