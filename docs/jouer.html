@@ -1875,8 +1875,10 @@ function setBlock(x,y,z,b,noSave){
   const li=(y*CS+(z&15))*CS+(x&15);
   const old=ch.d[li];if(typeof VAGUE!=='undefined'&&cur&&(b===VAGUE||old===VAGUE)&&b!==old){const L=cur.waves||(cur.waves=[]);if(b===VAGUE)L.push([x,y,z]);else{const j=L.findIndex(s=>s[0]===x&&s[1]===y&&s[2]===z);if(j>=0)L.splice(j,1)}waveSig='';setTimeout(()=>waveRecalc(true),30)}
   if(UNDO.cur&&!noSave&&old!==b)UNDO.cur.b.push(x,y,z,old,b);ch.d[li]=b;if(ch.od&&ch.od.delete(li)&&cur.doorsOpen)cur.doorsOpen[cx+','+cz]=Array.from(ch.od);if(y+1>ch.maxY)ch.maxY=y+1;
-  if(cur&&(ELEC[b]===1||ELEC[old]===1)&&b!==old){ch.elN=undefined;if(ELEC[b]===1&&ELEC[old]!==1&&noGrid&&!noSave){noGrid=false;stripLamps(false)}}
-  else if(noGrid&&ELP[b]!==undefined&&!noSave&&b!==old){setTimeout(()=>{if(noGrid&&get(x,y,z)===b)setBlock(x,y,z,ELP[b],true)},0)}
+  if(cur&&b!==old&&!noSave){
+    if(ELP[b]!==undefined)setTimeout(()=>{if(get(x,y,z)===b&&lampIsolated(x,y,z))setBlock(x,y,z,ELP[b],true)},0);
+    else if(ELEC[old]===1&&ELEC[b]!==1)setTimeout(()=>lampsAround(x,y,z),0);
+  }
   if(EMIT[b]!==undefined||EMIT[old]!==undefined){ch.em=null;for(let a=-1;a<=1;a++)for(let c2=-1;c2<=1;c2++){const o=chunkMap.get(ckey(cx+a,cz+c2));if(o)dirty.add(o)}}
   if(isOpaque(old)!==isOpaque(b)&&!(EMIT[b]!==undefined||EMIT[old]!==undefined)){
     let hasE=false;const near=[];
@@ -2196,6 +2198,19 @@ function boxCol(px,py,pz,hw,ph){
 }
 function collides(px,py,pz){return boxCol(px,py,pz,HW,PH)}
 const col=(x,y,z)=>(P.fly&&P.noclip)?false:collides(x,y,z);
+let STAIRSET=null;
+function stairUp(px,py,pz){
+  if(!P.ground||P.fly||!keys||(Math.abs(P.vx)+Math.abs(P.vz))<.01)return false;
+  if(!STAIRSET){STAIRSET=new Set();for(const k in STAIRV)STAIRV[k].forEach(i=>STAIRSET.add(i))}
+  const y=Math.floor(py+.01),x0=Math.floor(px-HW),x1=Math.floor(px+HW-1e-4),z0=Math.floor(pz-HW),z1=Math.floor(pz+HW-1e-4);
+  let st=false;
+  for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+    if(!solidAt(x,y,z))continue;
+    const ch=chunkMap.get(ckey(x>>4,z>>4));if(!ch)return false;
+    if(STAIRSET.has(ch.d[(y*CS+(z&15))*CS+(x&15)]))st=true;else return false;
+  }
+  return st&&!collides(px,y+1.0001,pz);
+}
 function spawn(){P.y=colInfo(Math.floor(P.x),Math.floor(P.z)).h+3;P.vy=0}
 function findSpawn(){
   for(let i=0;i<90;i++){
@@ -2820,8 +2835,8 @@ function update(dt){
     if(keys.Space&&P.ground){P.vy=8.6;P.ground=false}
   }
   P.vx=wx*speed;P.vz=wz*speed;
-  let nx=P.x+P.vx*dt;if(!col(nx,P.y,P.z))P.x=nx;
-  let nz2=P.z+P.vz*dt;if(!col(P.x,P.y,nz2))P.z=nz2;
+  let nx=P.x+P.vx*dt;if(!col(nx,P.y,P.z))P.x=nx;else if(stairUp(nx,P.y,P.z)){P.x=nx;P.y=Math.floor(P.y+.01)+1.0001;P.vy=0}
+  let nz2=P.z+P.vz*dt;if(!col(P.x,P.y,nz2))P.z=nz2;else if(stairUp(P.x,P.y,nz2)){P.z=nz2;P.y=Math.floor(P.y+.01)+1.0001;P.vy=0}
   let ny=P.y+P.vy*dt;
   P.ground=false;
   if(!col(P.x,ny,P.z))P.y=ny;
@@ -3492,31 +3507,26 @@ function elecUpdate(x0,y0,z0){
   }catch(e){}
   elecBusy=false;
 }
-/* ---------- lampes sans réseau électrique ---------- */
-let noGrid=false;
-function chunkGrid(ch){
-  if(ch.elN===undefined){let n=0;const d=ch.d,L=Math.min(d.length,(ch.maxY+1)*256);for(let i=0;i<L;i++){if(ELEC[d[i]]===1){n=1;break}}ch.elN=n}
-  return ch.elN;
-}
-function hasGridNear(){
-  const pcx=Math.floor(P.x)>>4,pcz=Math.floor(P.z)>>4;
-  for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++){
-    const ch=chunkMap.get(ckey(pcx+a,pcz+b));if(!ch)continue;
-    if(Math.hypot((pcx+a)*16+8-P.x,(pcz+b)*16+8-P.z)>111)continue;
-    if(chunkGrid(ch))return true;
+/* ---------- lampes sans fil : allumées toutes seules ---------- */
+function lampIsolated(x,y,z){
+  {const b0=get(x,y,z);if(cur&&cur.lampLink&&cur.myLamps&&(b0===ELLT||b0===ELLO)){const lk=x+','+(y-1)+','+z;if(cur.myLamps[lk]&&!(cur.outLamps&&cur.outLamps[lk]))return false}}
+  const seen=new Set([x+','+y+','+z]),q=[[x,y,z]];
+  for(let i=0;i<q.length&&q.length<300;i++){
+    const p=q[i],nb=ELN.map(d=>[p[0]+d[0],p[1]+d[1],p[2]+d[2]]);
+    if(get(p[0],p[1]-1,p[2])===ELPB)ELN.forEach(d=>nb.push([p[0]+d[0],p[1]-1+d[1],p[2]+d[2]]));
+    for(const n of nb){
+      const bb=get(n[0],n[1],n[2]);
+      if(ELEC[bb]===1)return false;
+      if(ELP[bb]!==undefined||ELPR[bb]!==undefined){const k=n.join(',');if(!seen.has(k)){seen.add(k);q.push(n)}}
+    }
   }
-  return false;
+  return true;
 }
-function stripLamps(runSockets){
-  const socks=[];
-  chunkMap.forEach(ch=>{
-    ch.nog=false;
-    const d=ch.d,L=Math.min(d.length,(ch.maxY+1)*256),bx0=ch.cx*CS,bz0=ch.cz*CS;
-    const lit=[];
-    for(let i=0;i<L;i++){const b=d[i];if(ELPR[b]!==undefined)lit.push(i,ELPR[b]);else if(b===ELSOCK)socks.push([bx0+(i&15),i>>8,bz0+((i>>4)&15)])}
-    for(let k=0;k<lit.length;k+=2){const i=lit[k];setBlock(bx0+(i&15),i>>8,bz0+((i>>4)&15),lit[k+1],true)}
-  });
-  if(runSockets)socks.forEach(s=>{try{elecUpdate(s[0],s[1],s[2])}catch(e){}});
+function lampsAround(x,y,z){
+  for(let dx=-9;dx<=9;dx++)for(let dy=-9;dy<=9;dy++)for(let dz=-9;dz<=9;dz++){
+    const b=get(x+dx,y+dy,z+dz);
+    if(ELP[b]!==undefined&&lampIsolated(x+dx,y+dy,z+dz))setBlock(x+dx,y+dy,z+dz,ELP[b],true);
+  }
 }
 function lightLamps(){
   const pcx=Math.floor(P.x)>>4,pcz=Math.floor(P.z)>>4,cand=[];
@@ -3530,16 +3540,10 @@ function lightLamps(){
     const ch=cand[k][1];ch.nog=true;
     const d=ch.d,L=Math.min(d.length,(ch.maxY+1)*256),bx0=ch.cx*CS,bz0=ch.cz*CS,off=[];
     for(let i=0;i<L;i++){if(ELP[d[i]]!==undefined)off.push(i)}
-    for(const i of off)setBlock(bx0+(i&15),i>>8,bz0+((i>>4)&15),ELP[d[i]],true);
+    for(const i of off){const x=bx0+(i&15),y=i>>8,z=bz0+((i>>4)&15),bb=d[i];if(ELP[bb]!==undefined&&lampIsolated(x,y,z))setBlock(x,y,z,ELP[bb],true)}
   }
 }
-setInterval(()=>{try{
-  if(mode!=='game'||!cur)return;
-  const g=hasGridNear();
-  if(g&&noGrid){noGrid=false;stripLamps(true)}
-  else if(!g&&!noGrid){noGrid=true;chunkMap.forEach(ch=>{ch.nog=false})}
-  if(noGrid)lightLamps();
-}catch(e){}},900);
+setInterval(()=>{try{if(mode==='game'&&cur)lightLamps()}catch(e){}},900);
 function makeBeach(){
   if(!cur||mode!=='game')return;
   const px=Math.floor(P.x),pz=Math.floor(P.z);
