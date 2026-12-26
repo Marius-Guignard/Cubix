@@ -143,7 +143,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 window.__cubixBuild=1797189064046;window.__cubixRun=function(){
-(function(){'use strict';const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
+(function(){'use strict';var MPON=false,MPSEND=null;const H=320,CS=16,SEA=22;const NAMES=['','Herbe','Terre','Pierre','Sable','Bois','Feuilles','Eau','Planches','Pavé','Verre','Brique','Neige','Gravier','Argile','Minerai de charbon','Minerai de fer','Minerai d\'or','Minerai de diamant','Obsidienne','Lampe','Bibliothèque','Grès','Pierre taillée','Pavé moussu','Planches sombres','Bois de bouleau','Laine blanche','Laine rouge','Laine bleue','Laine jaune'];
 // tuiles : 0 herbe haut,1 herbe côté,2 terre,3 pierre,4 sable,5 bois côté,6 bois haut,7 feuilles,8 eau,9 planches,10 pavé,11 verre,12 brique
 const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6,s:5},{t:7,b:7,s:7},{t:8,b:8,s:8},{t:9,b:9,s:9},{t:10,b:10,s:10},{t:11,b:11,s:11},{t:12,b:12,s:12}];
 {const A=n=>({t:n,b:n,s:n});
@@ -2039,6 +2039,7 @@ function setBlock(x,y,z,b,noSave){
   const li=(y*CS+(z&15))*CS+(x&15);
   const old=ch.d[li];if(typeof VAGUE!=='undefined'&&cur&&(b===VAGUE||old===VAGUE)&&b!==old){const L=cur.waves||(cur.waves=[]);if(b===VAGUE)L.push([x,y,z]);else{const j=L.findIndex(s=>s[0]===x&&s[1]===y&&s[2]===z);if(j>=0)L.splice(j,1)}waveSig='';setTimeout(()=>waveRecalc(true),30)}
   if(UNDO.cur&&!noSave&&old!==b)UNDO.cur.b.push(x,y,z,old,b);ch.d[li]=b;if(RS_READY&&old!==b&&(b===RTAB||old===RTAB||b===CASH||old===CASH))restoReg(x,y,z,b,old);if(ch.od&&ch.od.delete(li)&&cur.doorsOpen)cur.doorsOpen[cx+','+cz]=Array.from(ch.od);if(y+1>ch.maxY)ch.maxY=y+1;
+  if(MPON&&MPSEND&&b!==old&&!noSave)MPSEND(x,y,z,b);
   if(cur&&b!==old&&!noSave){
     if(ELP[b]!==undefined)setTimeout(()=>{if(get(x,y,z)===b&&lampIsolated(x,y,z))setBlock(x,y,z,ELP[b],true)},0);
     else if(ELEC[old]===1&&ELEC[b]!==1)setTimeout(()=>lampsAround(x,y,z),0);
@@ -2403,7 +2404,7 @@ function hurt(n){
   drawHP();
 }
 function saveNow(){
-  if(!cur)return;
+  if(!cur||cur.guest)return;
   cur.pos={x:P.x,y:P.y,z:P.z,yaw:P.yaw,pitch:P.pitch};
   cur.bag=bag;cur.hotbar=HOTBAR.slice();cur.spawn=spawnPt;
   cur.villagers=villagers.map(v=>[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(2),v.ci,v.cx,v.cz,v.house?[v.house.x,v.house.z,v.house.s]:null,v.nm]);
@@ -4302,7 +4303,7 @@ function frame(now){
   matA.color.setScalar(light);matW.color.setScalar(light);signLight(light);boardLight(light);mtLight(light);uDay.value=Math.max(.05,light);
   updateVillagers((active&&!invOpen)?dt:0,light,f);
   updateResto((active&&!invOpen)?dt:0,light);
-  updatePnj((active&&!invOpen)?dt:0,light);pwTick(dt);
+  updatePnj((active&&!invOpen)?dt:0,light);pwTick(dt);mpTick(dt);
   updateMobs((active&&!invOpen)?dt:0,light);
   updateTrains((active&&!invOpen)?dt:0);if(riding)ridePlayer();
   scene.background.copy(SKY_NIGHT).lerp(SKY_DAY,f);
@@ -5031,6 +5032,228 @@ function mapModal(){
     draw();setTimeout(()=>{try{inp.focus()}catch(_){}},30);
   });
 }
+/* ---------- Connexion Marius Apps / multijoueur ---------- */
+const MP={ws:null,me:null,ice:[],peers:new Set(),host:null,guest:false,on:false,avs:new Map(),pcs:new Map(),mic:null,muted:false,snap:null,applying:false,tPos:0,wasOn:false};
+let mpBtn=null,mpHud=null;
+function mpTo(n,data){if(MP.ws&&MP.ws.readyState===1)MP.ws.send(JSON.stringify({type:'cx',to:n,data}))}
+function mpAll(data,except){MP.peers.forEach(n=>{if(n!==except)mpTo(n,data)})}
+function mpUI(){
+  if(!mpBtn){
+    mpBtn=el('button','','Se connecter');mpBtn.style.cssText='position:absolute;right:24px;top:20px;padding:8px 14px;font-size:16px;cursor:pointer;z-index:5';
+    document.getElementById('menu').appendChild(mpBtn);
+    mpBtn.addEventListener('click',()=>{if(MP.me)mpLogout();else mpLoginModal()});
+    mpHud=document.createElement('div');mpHud.style.cssText='position:fixed;left:10px;top:34px;z-index:20;padding:3px 9px;background:rgba(0,0,0,.55);color:#9be59b;font:bold 13px sans-serif;border-radius:6px;display:none;pointer-events:none';document.body.appendChild(mpHud);
+  }
+  mpBtn.textContent=MP.me?'Connecté : '+MP.me+' (se déconnecter)':'Se connecter';
+  const list=[...MP.peers];
+  mpHud.style.display=MP.me&&mode!=='menu'?'block':'none';
+  mpHud.textContent='🟢 '+(MP.me||'')+(list.length?' · avec '+list.join(', ')+(MP.mic?(MP.muted?' · micro coupé':' · micro actif'):''):'');
+}
+function mpLogout(){try{MP.ws&&MP.ws.close()}catch(_){}MP.ws=null;MP.me=null;mpLeave();mpUI()}
+function mpLoginModal(){
+  showModal(m=>{
+    m.appendChild(el('div','','Connexion à ton compte Marius Apps'));
+    const f=(ph,type,v)=>{const i=document.createElement('input');i.type=type;i.placeholder=ph;i.value=v||'';i.style.cssText='width:100%;box-sizing:border-box;font-size:16px;padding:7px;margin:5px 0';i.addEventListener('keydown',e=>e.stopPropagation());i.addEventListener('keyup',e=>e.stopPropagation());m.appendChild(i);return i};
+    let sv='';try{sv=localStorage.getItem('cubix_srv')||''}catch(_){}
+    let pr='';try{pr=localStorage.getItem('cubix_pre')||''}catch(_){}
+    const srv=f('Adresse du serveur (remplie automatiquement)','text',sv),pre=f('Prénom','text',pr),pw=f('Mot de passe','password','');
+    const info=el('div','','');info.style.cssText='color:#9fd8ff;font-size:13px;min-height:16px';m.appendChild(info);
+    // adresse publiée par le serveur : on la cherche toute seule
+    (async()=>{
+      const cand=[];
+      try{const q=new URLSearchParams(location.search).get('srv');if(q)cand.push(q)}catch(_){}
+      try{if(/^https?:$/.test(location.protocol)&&location.host&&!/claude\.ai|claudeusercontent|artifact/i.test(location.host))cand.push(location.origin)}catch(_){}
+      if(sv)cand.push(sv.replace(/^ws/,'http'));
+      cand.push('http://localhost:8080');
+      info.textContent='Recherche de l’adresse du serveur…';
+      for(const c of cand){
+        try{
+          const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),2500);
+          const r=await fetch(c.replace(/\/$/,'')+'/adresse',{signal:ctl.signal});clearTimeout(tm);
+          const j=await r.json();
+          if(j&&j.ws){if(!srv.value||srv.value!==j.ws)srv.value=j.ws;info.textContent='Adresse du serveur : '+j.ws+' (publiée automatiquement)';return}
+        }catch(_){}
+      }
+      info.textContent=srv.value?'Adresse du serveur : '+srv.value:'Serveur introuvable : ouvre la page du serveur et clique « Publier l’adresse ».';
+    })();
+    const sh=document.createElement('label');sh.style.cssText='color:#fff;display:block;margin:4px 0';const cb=document.createElement('input');cb.type='checkbox';cb.addEventListener('change',()=>{pw.type=cb.checked?'text':'password'});sh.appendChild(cb);sh.appendChild(document.createTextNode(' Afficher le mot de passe'));m.appendChild(sh);
+    const err=el('div','','');err.style.cssText='color:#ff8a8a;min-height:20px;margin:4px 0';m.appendChild(err);
+    const row=el('div','mrow'),ok=el('button','','Se connecter'),no=el('button','','Fermer');row.appendChild(ok);row.appendChild(no);m.appendChild(row);
+    no.addEventListener('click',hideModal);
+    const go=()=>{
+      err.style.color='#fff';err.textContent='Connexion…';
+      mpConnect(srv.value.trim(),pre.value.trim(),pw.value,e=>{
+        if(e){err.style.color='#ff8a8a';err.textContent=e;return}
+        try{localStorage.setItem('cubix_srv',srv.value.trim());localStorage.setItem('cubix_pre',pre.value.trim())}catch(_){}
+        hideModal();mpUI();
+      });
+    };
+    ok.addEventListener('click',go);pw.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+    setTimeout(()=>{try{(pre.value?pw:srv.value?pre:srv).focus()}catch(_){}},30);
+  });
+}
+function mpConnect(url,pre,pw,cb){
+  if(!url||!pre||!pw){cb('Remplis le serveur, le prénom et le mot de passe.');return}
+  if(location.protocol==='https:'&&url.startsWith('ws://')){cb('Ce jeu en ligne demande une adresse sécurisée (wss://). Utilise l\'appli Windows pour une adresse ws://.');return}
+  let ws;try{ws=new WebSocket(url)}catch(e){cb('Adresse du serveur invalide.');return}
+  let done=false;const fin=e=>{if(done)return;done=true;clearTimeout(to);cb(e)};
+  const to=setTimeout(()=>{fin('Serveur injoignable.');try{ws.close()}catch(_){}},8000);
+  ws.onopen=()=>ws.send(JSON.stringify({type:'login',pre,pw}));
+  ws.onerror=()=>fin('Serveur injoignable.');
+  ws.onmessage=ev=>{
+    let m;try{m=JSON.parse(ev.data)}catch(_){return}
+    if(m.type==='init'){MP.ws=ws;MP.me=(m.me&&m.me.pre)||pre;MP.ice=m.ice||[];fin(null);try{say('Connecté : '+MP.me+'. Tape /ajouter pour inviter quelqu\'un dans ton monde.','#8be28b')}catch(_){}}
+    else if(m.type==='error'&&!MP.me){fin(m.msg||'Connexion refusée.');try{ws.close()}catch(_){}}
+    else if(m.type==='cx')mpRecv(m);
+  };
+  ws.onclose=()=>{fin('Connexion fermée.');if(MP.ws===ws){MP.ws=null;MP.me=null;mpLeave();mpUI()}};
+}
+function mpAddModal(){
+  if(!MP.me){say('Connecte-toi d\'abord : bouton « Se connecter » dans le menu principal.','#ff8a8a');return}
+  if(!cur||mode==='menu')return;
+  if(cur.guest){say('Seul le propriétaire du monde peut inviter.','#ff8a8a');return}
+  modalPause();
+  showModal(m=>{
+    m.appendChild(el('div','','Ajouter une personne'));
+    m.appendChild(el('div','','Écris son prénom (son compte Marius Apps). Elle recevra une demande pour rejoindre ta partie.'));
+    const i=document.createElement('input');i.type='text';i.placeholder='Prénom';i.style.cssText='width:100%;box-sizing:border-box;font-size:16px;padding:7px;margin:8px 0';
+    i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();if(e.key==='Escape'){e.preventDefault();modalDone()}});i.addEventListener('keyup',e=>e.stopPropagation());m.appendChild(i);
+    const row=el('div','mrow'),ok=el('button','','Envoyer la demande'),no=el('button','','Annuler');row.appendChild(ok);row.appendChild(no);m.appendChild(row);
+    const go=()=>{const n=i.value.trim().toLowerCase();if(!n)return;modalDone();if(n===MP.me.toLowerCase()){say('C\'est toi !','#ff8a8a');return}
+      MP.pend=n;mpTo(n,{t:'invite',world:cur.name||'Monde'});say('Demande envoyée à '+n+'…','#ffd86b')};
+    ok.addEventListener('click',go);no.addEventListener('click',modalDone);setTimeout(()=>{try{i.focus()}catch(_){}},30);
+  });
+}
+function mpRecv(m){
+  const d=m.data||{},from=(m.from||'').toLowerCase(),name=m.name||from;
+  switch(d.t){
+    case 'noaccount':say('Aucun compte nommé « '+from+' ». Compte non existant.','#ff8a8a');break;
+    case 'offline':say(from+' n\'est pas connecté(e) en ce moment.','#ff8a8a');break;
+    case 'invite':{
+      const inGame=mode!=='menu';if(inGame)modalPause();
+      showModal(mm=>{
+        mm.appendChild(el('div','',name+' t\'invite à rejoindre son monde « '+(d.world||'Monde')+' ».'));
+        mm.appendChild(el('div','','Si tu acceptes, ta partie en cours est enregistrée puis tu apparais dans son monde.'));
+        const row=el('div','mrow'),ok=el('button','','Rejoindre'),no=el('button','','Refuser');row.appendChild(ok);row.appendChild(no);mm.appendChild(row);
+        no.addEventListener('click',()=>{if(inGame)modalDone();else hideModal();mpTo(from,{t:'decline'})});
+        ok.addEventListener('click',()=>{if(inGame)modalDone();else hideModal();MP.snap={from,parts:[],n:0};mpTo(from,{t:'accept'})});
+      });
+      break}
+    case 'decline':say(name+' a refusé de rejoindre.','#ffd86b');break;
+    case 'accept':{
+      if(!cur||cur.guest||mode==='menu'){mpTo(from,{t:'decline'});break}
+      const w={};for(const k in cur){if(['mobs','pnj','villagers','trains','bag','hotbar','money','guest'].includes(k))continue;w[k]=cur[k]}
+      w.pos={x:P.x,y:P.y,z:P.z+1.5,yaw:P.yaw,pitch:0};w.spawn=spawnPt;w.guest=true;
+      const js=JSON.stringify(w),SZ=300000,n=Math.ceil(js.length/SZ);
+      for(let i=0;i<n;i++)mpTo(from,{t:'snap',i,n,s:js.slice(i*SZ,(i+1)*SZ)});
+      MP.peers.add(from);MP.host=null;MP.on=true;MPON=true;say(name+' rejoint ta partie…','#8be28b');mpUI();
+      break}
+    case 'snap':{
+      if(!MP.snap||MP.snap.from!==from)break;
+      MP.snap.parts[d.i]=d.s;MP.snap.n++;
+      if(MP.snap.n>=d.n){
+        const w=JSON.parse(MP.snap.parts.join(''));MP.snap=null;
+        if(mode!=='menu')toMenu();
+        w.name=name+' · '+(w.name||'Monde');w.guest=true;
+        MP.host=from;MP.guest=true;MP.peers=new Set([from]);MP.on=true;MPON=true;
+        startGame(w);mpUI();
+        const tp=()=>{if(w.pos&&MP.guest){P.x=w.pos.x;P.y=w.pos.y+.3;P.z=w.pos.z;P.vy=0}};setTimeout(tp,1200);setTimeout(tp,3500);
+        mpTo(from,{t:'ready'});
+        mpMic(true);
+      }
+      break}
+    case 'ready':{
+      MP.peers.add(from);
+      const all=[MP.me.toLowerCase(),...MP.peers];
+      mpAll({t:'roster',list:all});mpUI();
+      mpMic(true);
+      break}
+    case 'roster':{
+      d.list.forEach(n=>{if(n!==MP.me.toLowerCase()&&!MP.peers.has(n)){MP.peers.add(n)}});
+      MP.peers.forEach(n=>mpVoiceInit(n));mpUI();break}
+    case 'pos':{
+      const who=(d.who||from);
+      mpAvatar(who,d);
+      if(!MP.host)mpAll({t:'pos',who,x:d.x,y:d.y,z:d.z,yaw:d.yaw},from);
+      break}
+    case 'blk':{
+      MP.applying=true;try{setBlock(d.x,d.y,d.z,d.b)}catch(_){}MP.applying=false;
+      if(!MP.host)mpAll(d,from);
+      break}
+    case 'bye':mpPeerLeft(from);if(MP.host===from){say(name+' a quitté la partie.','#ffd86b');if(mode!=='menu')toMenu()}break;
+    case 'rtc':mpRtc(from,d);break;
+  }
+}
+function mpPeerLeft(n){
+  MP.peers.delete(n);const a=MP.avs.get(n);if(a){scene.remove(a.g);MP.avs.delete(n)}
+  const pc=MP.pcs.get(n);if(pc){try{pc.pc.close()}catch(_){}if(pc.au)pc.au.remove();MP.pcs.delete(n)}
+  mpUI();
+}
+function mpLeave(){
+  if(MP.on){try{MP.peers.forEach(n=>mpTo(n,{t:'bye'}))}catch(_){}}
+  [...MP.peers].forEach(mpPeerLeft);MP.peers.clear();MP.host=null;MP.guest=false;MP.on=false;MPON=false;MP.snap=null;
+  if(MP.mic){MP.mic.getTracks().forEach(t=>t.stop());MP.mic=null}
+  mpUI();
+}
+function mpAvatar(n,d){
+  let a=MP.avs.get(n);
+  if(!a){
+    const h=[...n].reduce((s,c)=>s+c.charCodeAt(0),0),cols=[[200,60,60],[60,110,200],[70,160,80],[200,150,50],[150,70,190],[50,170,170]];
+    const e=mkPerson({pants:[50,60,90],shirt:cols[h%6],skin:[225,180,145],hair:[70,50,35],hs:'short'});
+    e.ph=0;e.moving=false;e.sit=false;
+    const c=document.createElement('canvas');c.width=256;c.height=64;const g2=c.getContext('2d');g2.fillStyle='rgba(0,0,0,.55)';g2.fillRect(0,0,256,64);g2.fillStyle='#fff';g2.font='bold 34px sans-serif';g2.textAlign='center';g2.fillText(n[0].toUpperCase()+n.slice(1),128,44);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));sp.scale.set(1.1,.28,1);sp.position.y=2.15;sp.renderOrder=30;e.g.add(sp);
+    a={e,g:e.g,x:d.x,y:d.y,z:d.z,yaw:d.yaw||0,tx:d.x,ty:d.y,tz:d.z};MP.avs.set(n,a);a.g.position.set(d.x,d.y,d.z);
+  }
+  a.tx=d.x;a.ty=d.y;a.tz=d.z;a.tyaw=d.yaw||0;
+}
+function mpTick(dt){
+  if(!MP.on)return;
+  MP.tPos-=dt;
+  if(MP.tPos<=0&&mode!=='menu'){MP.tPos=.12;const data={t:'pos',x:+P.x.toFixed(2),y:+P.y.toFixed(2),z:+P.z.toFixed(2),yaw:+P.yaw.toFixed(2)};if(MP.host)mpTo(MP.host,data);else mpAll(data)}
+  MP.avs.forEach(a=>{
+    const dx=a.tx-a.x,dz=a.tz-a.z,k=Math.min(1,dt*10);
+    a.e.moving=Math.hypot(dx,dz)>.04;
+    a.x+=dx*k;a.y+=(a.ty-a.y)*k;a.z+=dz*k;
+    let dy=(a.tyaw||0)-a.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));a.yaw+=dy*k;
+    a.g.position.set(a.x,a.y,a.z);a.g.rotation.y=a.yaw+Math.PI;
+    rsPose(a.e,dt);
+  });
+}
+MPSEND=(x,y,z,b)=>{if(MP.applying||!MP.on)return;const d={t:'blk',x,y,z,b};if(MP.host)mpTo(MP.host,d);else mpAll(d)};
+/* voix : WebRTC audio entre joueurs, signalisation via le serveur */
+async function mpMic(auto){
+  if(!MP.on){if(!auto)say('Le micro sert quand tu es dans une partie à plusieurs.','#ffd86b');return}
+  if(!MP.mic){
+    try{MP.mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});MP.muted=false;MP.peers.forEach(n=>mpVoiceInit(n,true))}
+    catch(e){say('Micro indisponible ('+(e&&e.name||'refusé')+').','#ff8a8a');mpUI();return}
+  }else if(!auto){MP.muted=!MP.muted;MP.mic.getAudioTracks().forEach(t=>t.enabled=!MP.muted);say(MP.muted?'Micro coupé.':'Micro activé.','#ffd86b')}
+  mpUI();
+}
+function mpPc(n){
+  let o=MP.pcs.get(n);if(o)return o;
+  const pc=new RTCPeerConnection({iceServers:MP.ice&&MP.ice.length?MP.ice:[{urls:'stun:stun.l.google.com:19302'}]});
+  o={pc,au:null,made:false};MP.pcs.set(n,o);
+  pc.onicecandidate=e=>{if(e.candidate)mpTo(n,{t:'rtc',k:'ice',d:e.candidate})};
+  pc.ontrack=e=>{if(!o.au){o.au=document.createElement('audio');o.au.autoplay=true;document.body.appendChild(o.au)}o.au.srcObject=e.streams[0];try{o.au.play()}catch(_){}};
+  return o;
+}
+async function mpVoiceInit(n,force){
+  if(!MP.mic||!MP.me)return;
+  const o=mpPc(n);
+  if(!o.tracks){o.tracks=true;MP.mic.getTracks().forEach(t=>o.pc.addTrack(t,MP.mic))}
+  if(MP.me.toLowerCase()<n&&(!o.made||force)){o.made=true;try{const of=await o.pc.createOffer();await o.pc.setLocalDescription(of);mpTo(n,{t:'rtc',k:'offer',d:of})}catch(_){}}
+}
+async function mpRtc(from,d){
+  try{
+    const o=mpPc(from);
+    if(MP.mic&&!o.tracks){o.tracks=true;MP.mic.getTracks().forEach(t=>o.pc.addTrack(t,MP.mic))}
+    if(d.k==='offer'){await o.pc.setRemoteDescription(d.d);const an=await o.pc.createAnswer();await o.pc.setLocalDescription(an);mpTo(from,{t:'rtc',k:'answer',d:an})}
+    else if(d.k==='answer')await o.pc.setRemoteDescription(d.d);
+    else if(d.k==='ice')await o.pc.addIceCandidate(d.d);
+  }catch(_){}
+}
+try{mpUI()}catch(_){}
 /* ---------- Pouvoirs ---------- */
 const PWRS={feu:{n:'Feu',e:'🔥',c:0xff5a00,c2:0xffd24a},eau:{n:'Eau',e:'💧',c:0x1e7bff,c2:0xa8dcff},glace:{n:'Glace',e:'❄️',c:0x7fe0ff,c2:0xffffff},foudre:{n:'Foudre',e:'⚡',c:0xffe800,c2:0xffffff},terre:{n:'Terre',e:'🪨',c:0x7a5a38,c2:0xc29a62},vent:{n:'Vent',e:'🌪️',c:0xcfeeee,c2:0xffffff}};
 let PW=null,pwHand=null,pwFlickAcc=0,pwFlickT=0,pwCool=0;const pwShots=[],pwParts=[];
@@ -6644,7 +6867,7 @@ function runCommand0(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say('Commandes : /restaurant (table visée) · /sapin N (hauteur du sapin) · /annuler (ou Ctrl+Z) · /vagues 1-4 (puissance) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say((MP.me?'Connecté : /ajouter (inviter une personne) · /micro · ':'')+'Commandes : /restaurant (table visée) · /sapin N (hauteur du sapin) · /annuler (ou Ctrl+Z) · /vagues 1-4 (puissance) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
@@ -6753,6 +6976,8 @@ function runCommand0(line){
     case 'animaux':say('Animaux : '+SPECIES.map(s=>s.n).join(', ')+'.','#ffd86b');break;
     case 'supprimer_animaux':{const n=mobs.length;clearMobs();needSave=true;say(n+' animaux supprimés.');break}
     case 'metier':case 'métier':jobModal();break;
+    case 'ajouter':case 'ajouter_personne':mpAddModal();break;
+    case 'micro':case 'mic':mpMic();break;
     case 'pouvoir':case 'pouvoirs':{const k=(args[0]||'').toLowerCase();if(PWRS[k])setPower(k);else if(k==='aucun'||k==='non')setPower(null);else powerModal();break}
     case 'mur_escalade':case 'mur':wallModal();break;
     case 'carte_tp':case 'tpcarte':mapModal();break;
@@ -6805,6 +7030,7 @@ function startGame(w){waveSig='';
   start();
 }
 function toMenu(){
+  mpLeave();
   saveNow();
   active=false;invOpen=false;invEl.style.display='none';
   try{document.exitPointerLock()}catch(_){}
