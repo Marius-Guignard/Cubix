@@ -5102,9 +5102,10 @@ function mpConnect(url,pre,pw,cb){
   ws.onerror=()=>fin('Serveur injoignable.');
   ws.onmessage=ev=>{
     let m;try{m=JSON.parse(ev.data)}catch(_){return}
-    if(m.type==='init'){MP.ws=ws;MP.me=(m.me&&m.me.pre)||pre;MP.ice=m.ice||[];fin(null);try{say('Connecté : '+MP.me+'. Tape /ajouter pour inviter quelqu\'un dans ton monde.','#8be28b')}catch(_){}}
+    if(m.type==='init'){MP.ws=ws;MP.me=(m.me&&m.me.pre)||pre;MP.ice=m.ice||[];try{ws.send(JSON.stringify({type:'cxhere'}))}catch(_){}fin(null);try{say('Connecté : '+MP.me+'. Tape /ajouter pour inviter quelqu\'un dans ton monde.','#8be28b')}catch(_){}}
     else if(m.type==='error'&&!MP.me){fin(m.msg||'Connexion refusée.');try{ws.close()}catch(_){}}
     else if(m.type==='cx')mpRecv(m);
+    else if(m.type==='cxlist'&&MP.onlist)MP.onlist(m.list||[]);
   };
   ws.onclose=()=>{fin('Connexion fermée.');if(MP.ws===ws){MP.ws=null;MP.me=null;mpLeave();mpUI()}};
 }
@@ -5115,13 +5116,21 @@ function mpAddModal(){
   modalPause();
   showModal(m=>{
     m.appendChild(el('div','','Ajouter une personne'));
-    m.appendChild(el('div','','Écris son prénom (son compte Marius Apps). Elle recevra une demande pour rejoindre ta partie.'));
+    m.appendChild(el('div','','Elle recevra une demande pour rejoindre ta partie. Tu peux aussi écrire son prénom (compte Marius Apps).'));
     const i=document.createElement('input');i.type='text';i.placeholder='Prénom';i.style.cssText='width:100%;box-sizing:border-box;font-size:16px;padding:7px;margin:8px 0';
     i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();if(e.key==='Escape'){e.preventDefault();modalDone()}});i.addEventListener('keyup',e=>e.stopPropagation());m.appendChild(i);
-    const row=el('div','mrow'),ok=el('button','','Envoyer la demande'),no=el('button','','Annuler');row.appendChild(ok);row.appendChild(no);m.appendChild(row);
-    const go=()=>{const n=i.value.trim().toLowerCase();if(!n)return;modalDone();if(n===MP.me.toLowerCase()){say('C\'est toi !','#ff8a8a');return}
+    const lst=el('div','','');lst.style.cssText='margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;min-height:30px';m.insertBefore(lst,i);
+    const lt=el('div','','Personnes connectées à Cubix (clique pour inviter) :');lt.style.cssText='font-size:14px;color:#9fd8ff;margin-top:6px';m.insertBefore(lt,lst);
+    let got=false;
+    MP.onlist=L=>{got=true;lst.innerHTML='';if(!L.length){lst.textContent='Personne d\'autre n\'est connecté à Cubix pour le moment.';return}
+      L.forEach(p=>{const b=el('button','',p.pre);b.style.cssText='padding:6px 12px;font-size:15px';b.addEventListener('click',()=>{i.value=p.k;go()});lst.appendChild(b)})};
+    const ask=()=>{try{MP.ws.send(JSON.stringify({type:'cxwho'}))}catch(_){}};ask();lst.textContent='Recherche…';
+    setTimeout(()=>{if(!got)lst.textContent='Liste indisponible (redémarre le serveur d\'Équipes). Tu peux écrire le prénom ci-dessous.'},2500);
+    const row=el('div','mrow'),ok=el('button','','Envoyer la demande'),rf=el('button','','Actualiser'),no=el('button','','Annuler');row.appendChild(ok);row.appendChild(rf);row.appendChild(no);m.appendChild(row);
+    rf.addEventListener('click',()=>{got=false;lst.textContent='Recherche…';ask()});
+    const go=()=>{MP.onlist=null;const n=i.value.trim().toLowerCase();if(!n)return;modalDone();if(n===MP.me.toLowerCase()){say('C\'est toi !','#ff8a8a');return}
       MP.pend=n;mpTo(n,{t:'invite',world:cur.name||'Monde'});say('Demande envoyée à '+n+'…','#ffd86b')};
-    ok.addEventListener('click',go);no.addEventListener('click',modalDone);setTimeout(()=>{try{i.focus()}catch(_){}},30);
+    ok.addEventListener('click',go);no.addEventListener('click',()=>{MP.onlist=null;modalDone()});setTimeout(()=>{try{i.focus()}catch(_){}},30);
   });
 }
 function mpRecv(m){
