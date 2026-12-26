@@ -1362,7 +1362,7 @@ function strSeed(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt
 function makeWorld(name,seedText){
   const t=(seedText||'').trim();
   const sd=t?(/^-?\d+$/.test(t)?(parseInt(t,10)|0):strSeed(t)):(Math.floor(Math.random()*2e9)-1e9);
-  return{id:Date.now()+Math.floor(Math.random()*1000),name:name||'Monde',seed:sd,mods:{trees:true,ores:true,caves:true},v2:true,v3:true,edits:{},bag:{},hotbar:null,pos:null};
+  return{id:Date.now()+Math.floor(Math.random()*1000),name:name||'Monde',seed:sd,mods:{trees:true,ores:true,caves:true},v2:true,v3:true,v4:true,edits:{},bag:{},hotbar:null,pos:null};
 }
 /* ---------- Dossier World (appli PC) : sauvegarde des mondes dans des fichiers ---------- */
 const FSX=(typeof window!=='undefined'&&window.cubixFS)||null;
@@ -1422,7 +1422,21 @@ function fbm(x,z,oct){let s=0,a=1,t=0,f=1;for(let i=0;i<oct;i++){s+=a*vnoise(x*f
 const stretch=v=>Math.max(0,Math.min(1,(v-.5)*1.7+.5));
 const sstep=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)};
 const BIOMES=['Océan','Plage','Plaine','Forêt','Désert','Toundra','Montagne','Sommet'];
-let V2=true,V3=false;
+let V2=true,V3=false,V4=false;
+/* relief varié : longues rampes douces (1 bloc / ~10) puis murs raides (jusqu'à 7 blocs sur 1-3) */
+function relief(x,z){
+  const CW=320,cx=Math.floor(x/CW),cz=Math.floor(z/CW),u=(x-cx*CW)/CW,v=(z-cz*CW)/CW;
+  const win=sstep(0,.08,u)*sstep(0,.08,1-u)*sstep(0,.08,v)*sstep(0,.08,1-v);
+  if(win<=0)return 0;
+  const A=sstep(.28,.44,fbm(x/190+2100,z/190-900,2))*win;
+  if(A<=0)return 0;
+  const th=hash(cx*31+7,cz*17+3)*3.14159,lx=x-cx*CW,lz=z-cz*CW;
+  const p=lx*Math.cos(th)+lz*Math.sin(th)+hash(cx+5,cz+9)*100,L=56;
+  const k=Math.floor(p/L),f=p-k*L;
+  const rise=3+Math.floor(hash(k*7+13,cx*5+cz*3+99)*5),W=1+Math.floor(hash(k*11+5,cx+cz*7+41)*3);
+  const r=f<L-W?rise*f/(L-W):rise*(1-(f-(L-W))/W);
+  return r*A;
+}
 const LAKE0=.55;
 function colInfo(x,z){
   const cont=V2?stretch(fbm(x/1300+100,z/1300-50,2)):stretch(fbm(x/380+100,z/380-50,3));
@@ -1442,6 +1456,7 @@ function colInfo(x,z){
       h=Math.floor(h*(1-k)+(q+st*sstep(.0,.2,r))*k);
     }
   }
+  if(V4){const lt=sstep(SEA+1,SEA+7,h);if(lt>0)h+=Math.round(relief(x,z)*lt)}
   h=Math.max(2,Math.min(H-16,h));
   if(V2){
     // petits cours d'eau
@@ -5739,7 +5754,7 @@ function runCommand0(line){
 
 /* ---------- Lancer / quitter une partie ---------- */
 function startGame(w){waveSig='';
-  cur=w;seed=w.seed|0;V2=!!w.v2;V3=!!w.v3;
+  cur=w;seed=w.seed|0;V2=!!w.v2;V3=!!w.v3;V4=!!w.v4;
   if(!cur.edits)cur.edits={};if(!cur.mods)cur.mods={trees:true,ores:true,caves:true};
   creative=!!mset.creative;damage=!!mset.damage;
   {
