@@ -76,7 +76,17 @@
   #mbox label{display:flex;align-items:center;gap:10px;cursor:pointer}
   #mbox label input{width:18px;height:18px}
   #mbox .mrow{display:flex;gap:10px}
-  #cmd{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(580px,94vw);box-sizing:border-box;z-index:15;display:none;padding:6px 12px 12px;background:rgba(10,16,34,.94);border:1px solid #3b6df0;border-top:0;border-radius:0 0 12px 12px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+  #cmd{position:fixed;left:0;top:0;width:100vw;height:100vh;box-sizing:border-box;z-index:15;display:none;flex-direction:column;padding:14px 18px 10px;background:rgba(10,16,34,.97);overflow:hidden}
+  #cmd.open{display:flex}
+  #cmdlog{flex:0 0 auto;height:26vh;min-height:110px;overflow:auto;margin:10px 0;padding:8px 10px;background:#0b1020;border:1px solid #2c3a6b;border-radius:6px;font:14px "Courier New",monospace;color:#dfe8ff;user-select:text}
+  #cmdlog div{padding:1px 0;white-space:pre-wrap}
+  #cmdscroll{flex:1 1 auto;overflow:auto;padding-right:6px}
+  .cmdsec{margin:12px 0 4px;font:700 13px sans-serif;color:#9fd8ff;letter-spacing:.5px;text-transform:uppercase}
+  #cmdall{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  #cmdall button{padding:8px 13px;font:14px sans-serif;background:#2f5fd8;color:#fff;border:0;border-radius:6px;cursor:pointer}
+  #cmdall button:hover{background:#4377f5}
+  #cmdall .grp{display:flex;gap:4px;align-items:center;background:#16204a;border:1px solid #2c3a6b;border-radius:6px;padding:3px 4px 3px 8px;color:#c7d4ff;font-size:13px}
+  #cmdall .grp input{width:90px;padding:5px 6px;font:14px "Courier New",monospace;background:#0b1020;color:#fff;border:1px solid #2c3a6b;border-radius:4px;outline:none}
   .cmdhead{font-size:12px;color:#9fb4e8;margin-bottom:6px;letter-spacing:.4px}
   #cmdin{width:100%;box-sizing:border-box;padding:9px 12px;font:16px "Courier New",monospace;background:#0b1020;color:#fff;border:1px solid #2c3a6b;border-radius:6px;outline:none;user-select:text}
   #cmdbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:9px}
@@ -96,7 +106,7 @@
 <div id="name"></div>
 <div id="hp"></div>
 <div id="chat"></div>
-<div id="cmd"><div class="cmdhead">Invite de commande · tapez /aide</div><input id="cmdin" type="text" autocomplete="off" spellcheck="false" placeholder="/créer_village">
+<div id="cmd"><div class="cmdhead">Invite de commande · une touche pour chaque commande · Échap pour fermer</div><input id="cmdin" type="text" autocomplete="off" spellcheck="false" placeholder="/créer_village"><div id="cmdlog"></div><div id="cmdscroll"><div class="cmdsec">Villages, voies, météo, sons</div>
   <div id="cmdbtns">
     <button id="bVillage" type="button">Créer village</button>
     <span class="grp">Métros tous les <input id="nMetros" type="number" min="10" max="20000" value="800"> blocs <button id="bMetros" type="button">Poser les métros</button></span>
@@ -119,7 +129,7 @@
     <button id="bSupArrets" type="button">Supprimer les arrêts</button>
     <span class="grp">Arrêts tous les <input id="nArrets" type="number" min="10" max="20000" value="700"> blocs <button id="bArrets" type="button">Poser les arrêts</button></span>
     <span class="grp">Longueur <input id="nVoie" type="number" min="1" max="20000" value="4000"> blocs <button id="bVoie" type="button">Créer la voie en boucle</button></span>
-  </div></div>
+  </div><div id="cmdall"></div></div></div>
 <div id="bar"></div>
 <div id="inv">
   <div class="invhead"><h2>Inventaire</h2><button class="alt tab" id="invClose">Fermer (I)</button></div>
@@ -5049,14 +5059,15 @@ function mpUI(){
   mpHud.style.display=MP.me&&mode!=='menu'?'block':'none';
   mpHud.textContent='🟢 '+(MP.me||'')+(list.length?' · avec '+list.join(', ')+(MP.mic?(MP.muted?' · micro coupé':' · micro actif'):''):'');
 }
-function mpLogout(){try{MP.ws&&MP.ws.close()}catch(_){}MP.ws=null;MP.me=null;mpLeave();mpUI()}
+function mpLogout(){try{localStorage.removeItem('cubix_auto')}catch(_){}try{MP.ws&&MP.ws.close()}catch(_){}MP.ws=null;MP.me=null;mpLeave();mpUI()}
 function mpLoginModal(){
   showModal(m=>{
-    m.appendChild(el('div','','Connexion à ton compte Marius Apps'));
+    m.appendChild(el('div','','Connexion avec ton prénom (compte Marius Apps)'));
     const f=(ph,type,v)=>{const i=document.createElement('input');i.type=type;i.placeholder=ph;i.value=v||'';i.style.cssText='width:100%;box-sizing:border-box;font-size:16px;padding:7px;margin:5px 0';i.addEventListener('keydown',e=>e.stopPropagation());i.addEventListener('keyup',e=>e.stopPropagation());m.appendChild(i);return i};
     let sv='';try{sv=localStorage.getItem('cubix_srv')||''}catch(_){}
+    if(!sv)sv='ws://192.168.1.21:8080';
     let pr='';try{pr=localStorage.getItem('cubix_pre')||''}catch(_){}
-    const srv=f('Adresse du serveur (remplie automatiquement)','text',sv),pre=f('Prénom','text',pr),pw=f('Mot de passe','password','');
+    const srv=f('Adresse du serveur (remplie automatiquement)','text',sv),pre=f('Prénom','text',pr);
     const info=el('div','','');info.style.cssText='color:#9fd8ff;font-size:13px;min-height:16px';m.appendChild(info);
     // adresse publiée par le serveur : on la cherche toute seule
     (async()=>{
@@ -5064,41 +5075,40 @@ function mpLoginModal(){
       try{const q=new URLSearchParams(location.search).get('srv');if(q)cand.push(q)}catch(_){}
       try{if(/^https?:$/.test(location.protocol)&&location.host&&!/claude\.ai|claudeusercontent|artifact/i.test(location.host))cand.push(location.origin)}catch(_){}
       if(sv)cand.push(sv.replace(/^ws/,'http'));
-      cand.push('http://localhost:8080');
+      cand.push('http://192.168.1.21:8080');cand.push('http://localhost:8080');
       info.textContent='Recherche de l’adresse du serveur…';
       for(const c of cand){
         try{
           const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),2500);
           const r=await fetch(c.replace(/\/$/,'')+'/adresse',{signal:ctl.signal});clearTimeout(tm);
           const j=await r.json();
-          if(j&&j.ws){if(!srv.value||srv.value!==j.ws)srv.value=j.ws;info.textContent='Adresse du serveur : '+j.ws+' (publiée automatiquement)';return}
+          if(j&&j.ws){if(!srv.value||srv.value!==j.ws)srv.value=j.ws;try{localStorage.setItem('cubix_srv',j.ws)}catch(_){}info.textContent='Adresse du serveur : '+j.ws+' (publiée automatiquement)';return}
         }catch(_){}
       }
       info.textContent=srv.value?'Adresse du serveur : '+srv.value:'Serveur introuvable : ouvre la page du serveur et clique « Publier l’adresse ».';
     })();
-    const sh=document.createElement('label');sh.style.cssText='color:#fff;display:block;margin:4px 0';const cb=document.createElement('input');cb.type='checkbox';cb.addEventListener('change',()=>{pw.type=cb.checked?'text':'password'});sh.appendChild(cb);sh.appendChild(document.createTextNode(' Afficher le mot de passe'));m.appendChild(sh);
     const err=el('div','','');err.style.cssText='color:#ff8a8a;min-height:20px;margin:4px 0';m.appendChild(err);
     const row=el('div','mrow'),ok=el('button','','Se connecter'),no=el('button','','Fermer');row.appendChild(ok);row.appendChild(no);m.appendChild(row);
     no.addEventListener('click',hideModal);
     const go=()=>{
       err.style.color='#fff';err.textContent='Connexion…';
-      mpConnect(srv.value.trim(),pre.value.trim(),pw.value,e=>{
+      mpConnect(srv.value.trim(),pre.value.trim(),'',e=>{
         if(e){err.style.color='#ff8a8a';err.textContent=e;return}
-        try{localStorage.setItem('cubix_srv',srv.value.trim());localStorage.setItem('cubix_pre',pre.value.trim())}catch(_){}
+        try{localStorage.setItem('cubix_srv',srv.value.trim());localStorage.setItem('cubix_pre',pre.value.trim());localStorage.setItem('cubix_auto','1')}catch(_){}
         hideModal();mpUI();
       });
     };
-    ok.addEventListener('click',go);pw.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
-    setTimeout(()=>{try{(pre.value?pw:srv.value?pre:srv).focus()}catch(_){}},30);
+    ok.addEventListener('click',go);pre.addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+    setTimeout(()=>{try{(srv.value?pre:srv).focus()}catch(_){}},30);
   });
 }
 function mpConnect(url,pre,pw,cb){
-  if(!url||!pre||!pw){cb('Remplis le serveur, le prénom et le mot de passe.');return}
+  if(!url||!pre){cb('Remplis le serveur et le prénom.');return}
   if(location.protocol==='https:'&&url.startsWith('ws://')){cb('Ce jeu en ligne demande une adresse sécurisée (wss://). Utilise l\'appli Windows pour une adresse ws://.');return}
   let ws;try{ws=new WebSocket(url)}catch(e){cb('Adresse du serveur invalide.');return}
   let done=false;const fin=e=>{if(done)return;done=true;clearTimeout(to);cb(e)};
   const to=setTimeout(()=>{fin('Serveur injoignable.');try{ws.close()}catch(_){}},8000);
-  ws.onopen=()=>ws.send(JSON.stringify({type:'login',pre,pw}));
+  ws.onopen=()=>ws.send(JSON.stringify({type:'cxlogin',pre}));
   ws.onerror=()=>fin('Serveur injoignable.');
   ws.onmessage=ev=>{
     let m;try{m=JSON.parse(ev.data)}catch(_){return}
@@ -5120,10 +5130,12 @@ function mpAddModal(){
     const i=document.createElement('input');i.type='text';i.placeholder='Prénom';i.style.cssText='width:100%;box-sizing:border-box;font-size:16px;padding:7px;margin:8px 0';
     i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')go();if(e.key==='Escape'){e.preventDefault();modalDone()}});i.addEventListener('keyup',e=>e.stopPropagation());m.appendChild(i);
     const lst=el('div','','');lst.style.cssText='margin:6px 0;display:flex;flex-wrap:wrap;gap:6px;min-height:30px';m.insertBefore(lst,i);
-    const lt=el('div','','Personnes connectées à Cubix (clique pour inviter) :');lt.style.cssText='font-size:14px;color:#9fd8ff;margin-top:6px';m.insertBefore(lt,lst);
+    const lt=el('div','','Comptes existants (🟢 dans Cubix = clique pour inviter) :');lt.style.cssText='font-size:14px;color:#9fd8ff;margin-top:6px';m.insertBefore(lt,lst);
     let got=false;
-    MP.onlist=L=>{got=true;lst.innerHTML='';if(!L.length){lst.textContent='Personne d\'autre n\'est connecté à Cubix pour le moment.';return}
-      L.forEach(p=>{const b=el('button','',p.pre);b.style.cssText='padding:6px 12px;font-size:15px';b.addEventListener('click',()=>{i.value=p.k;go()});lst.appendChild(b)})};
+    MP.onlist=L=>{got=true;lst.innerHTML='';if(!L.length){lst.textContent='Aucun autre compte n\'existe sur ce serveur.';return}
+      const ord={cubix:0,ligne:1,hors:2};L.sort((x,y)=>(ord[x.st]??3)-(ord[y.st]??3)||x.pre.localeCompare(y.pre));
+      L.forEach(p=>{const ok2=!p.st||p.st==='cubix';const b=el('button','',(p.st==='cubix'?'🟢 ':p.st==='ligne'?'🟡 ':p.st==='hors'?'⚪ ':'')+p.pre+(p.st==='ligne'?' (pas dans Cubix)':p.st==='hors'?' (hors ligne)':''));
+        b.style.cssText='padding:6px 12px;font-size:15px'+(ok2?'':';opacity:.5');if(ok2)b.addEventListener('click',()=>{i.value=p.k;go()});else b.disabled=true;lst.appendChild(b)})};
     const ask=()=>{try{MP.ws.send(JSON.stringify({type:'cxwho'}))}catch(_){}};ask();lst.textContent='Recherche…';
     setTimeout(()=>{if(!got)lst.textContent='Liste indisponible (redémarre le serveur d\'Équipes). Tu peux écrire le prénom ci-dessous.'},2500);
     const row=el('div','mrow'),ok=el('button','','Envoyer la demande'),rf=el('button','','Actualiser'),no=el('button','','Annuler');row.appendChild(ok);row.appendChild(rf);row.appendChild(no);m.appendChild(row);
@@ -5263,6 +5275,13 @@ async function mpRtc(from,d){
   }catch(_){}
 }
 try{mpUI()}catch(_){}
+// reste connecté : reconnexion automatique au lancement
+setTimeout(()=>{try{
+  if(localStorage.getItem('cubix_auto')!=='1'||MP.me)return;
+  let sv=localStorage.getItem('cubix_srv');const pr=localStorage.getItem('cubix_pre');if(!sv||!pr)return;
+  (async()=>{try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),2000);const r=await fetch(sv.replace(/^ws/,'http').replace(/\/$/,'')+'/adresse',{signal:ctl.signal});const j=await r.json();if(j&&j.ws){sv=j.ws;localStorage.setItem('cubix_srv',sv)}}catch(_){}
+    mpConnect(sv,pr,'',e=>{if(!e)mpUI()})})();
+}catch(_){}},600);
 /* ---------- Pouvoirs ---------- */
 const PWRS={feu:{n:'Feu',e:'🔥',c:0xff5a00,c2:0xffd24a},eau:{n:'Eau',e:'💧',c:0x1e7bff,c2:0xa8dcff},glace:{n:'Glace',e:'❄️',c:0x7fe0ff,c2:0xffffff},foudre:{n:'Foudre',e:'⚡',c:0xffe800,c2:0xffffff},terre:{n:'Terre',e:'🪨',c:0x7a5a38,c2:0xc29a62},vent:{n:'Vent',e:'🌪️',c:0xcfeeee,c2:0xffffff}};
 let PW=null,pwHand=null,pwFlickAcc=0,pwFlickT=0,pwCool=0;const pwShots=[],pwParts=[];
@@ -6661,10 +6680,11 @@ function createFarmHere(){
 
 /* ---------- Invite de commande ---------- */
 const cmdEl=document.getElementById('cmd'),cmdIn=document.getElementById('cmdin'),chatEl=document.getElementById('chat');
-const cmdHist=[];let histI=0;
+const cmdHist=[];let histI=0;const cmdLogEl=document.getElementById('cmdlog');
 function say(text,color){
   const d=document.createElement('div');d.textContent=text;if(color)d.style.color=color;
   d.dataset.t=String(performance.now());chatEl.appendChild(d);
+  {const l=document.createElement('div');l.textContent=text;l.style.color=color||'#dfe8ff';cmdLogEl.appendChild(l);while(cmdLogEl.children.length>120)cmdLogEl.removeChild(cmdLogEl.firstChild);cmdLogEl.scrollTop=1e9}
   while(chatEl.children.length>14)chatEl.removeChild(chatEl.firstChild);
   refreshChat();
 }
@@ -6675,10 +6695,10 @@ function refreshChat(){
 function openCmd(pre){
   releaseHeld();cmdOpen=true;invOpen=true;for(const k in keys)keys[k]=false;
   try{document.exitPointerLock()}catch(_){}
-  cmdEl.style.display='block';cmdIn.value=pre||'';cmdIn.focus();histI=cmdHist.length;refreshChat();
+  cmdEl.classList.add('open');cmdLogEl.scrollTop=1e9;cmdIn.value=pre||'';cmdIn.focus();histI=cmdHist.length;refreshChat();
 }
 function closeCmd(){
-  cmdOpen=false;invOpen=false;cmdEl.style.display='none';cmdIn.blur();
+  cmdOpen=false;invOpen=false;cmdEl.classList.remove('open');cmdIn.blur();
   try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(_){}
   canvas.focus();refreshChat();
 }
@@ -6714,6 +6734,33 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
   document.getElementById('bSupArrets').addEventListener('click',()=>go('/supprimer_arrets_metro'));
   bA.addEventListener('click',()=>go('/arrets_'+Math.max(10,parseInt(nA.value,10)||700)));
   bV.addEventListener('click',()=>go('/prolonger_voie '+Math.max(1,parseInt(nV.value,10)||4000)));
+}
+{
+  const all=document.getElementById('cmdall');
+  const go2=line=>{closeCmd();runCommand(line)};
+  const SEC=[
+   ['Constructions',[['Église','/eglise'],['Chapelle','/eglise petite'],['Pont en bois','/pont bois'],['Pont en pierre','/pont pierre'],['Rivière','/riviere'],['Ferme','/ferme'],['Restaurant (table visée)','/restaurant'],['Plage (face à la rive)','/creer_plage'],['Mur d’escalade','/mur_escalade'],['Sapin',{c:'/sapin',ph:'hauteur',d:'12'}]]],
+   ['Villages et villageois',[['Position des villages','/position_villages'],['Supprimer tous les villages','/supprimer_village tous'],['Supprimer les villageois','/supprimer_villageois'],['Aller au village',{c:'/tp_village',ph:'n°',d:'1'}]]],
+   ['Animaux',[['Liste des animaux','/animaux'],['Supprimer les animaux','/supprimer_animaux'],['Ajouter un animal',{c:'/animal',ph:'nom [n]',d:'vache 3',w:130}]]],
+   ['Moi et mes pouvoirs',[['Choisir un métier','/metier'],['Pouvoirs','/pouvoir'],['Voler / marcher','/vol'],['Ma position','/position'],['Aller à…',{c:'/tp',ph:'x z',d:'0 0'}]]],
+   ['Monde et affichage',[['Carte pour se téléporter','/carte_tp'],['Mini-carte on/off','/carte'],['Côte la plus proche','/cote'],['Graine du monde','/graine'],['Jour','/heure jour'],['Nuit','/heure nuit'],['Vagues',{c:'/vagues',ph:'1-4',d:'2'}],['Distance d’affichage',{c:'/rendu',ph:'n',d:'6'}]]],
+   ['Jouer à plusieurs',[['Ajouter une personne','/ajouter'],['Micro on/off','/micro']]],
+   ['Aide',[['Afficher l’aide','/aide']]]
+  ];
+  SEC.forEach(([t,L])=>{
+    const h=document.createElement('div');h.className='cmdsec';h.textContent=t;all.appendChild(h);h.style.flexBasis='100%';
+    L.forEach(([lab,c])=>{
+      if(typeof c==='string'){const b=document.createElement('button');b.type='button';b.textContent=lab;b.addEventListener('click',()=>go2(c));all.appendChild(b);return}
+      const g=document.createElement('span');g.className='grp';g.appendChild(document.createTextNode(lab+' '));
+      const i=document.createElement('input');i.type='text';i.placeholder=c.ph;i.value=c.d||'';if(c.w)i.style.width=c.w+'px';
+      const b=document.createElement('button');b.type='button';b.textContent='OK';
+      const run=()=>go2((c.c+' '+i.value.trim()).trim());
+      b.addEventListener('click',run);
+      i.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeCmd();if(e.key==='Enter'){e.preventDefault();run()}});i.addEventListener('keyup',e=>e.stopPropagation());
+      g.appendChild(i);g.appendChild(b);all.appendChild(g);
+    });
+  });
+  cmdEl.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();closeCmd()}});
 }
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 /* ---------- Voie de métro : prolonger / arrêts réguliers ---------- */
