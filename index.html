@@ -1368,6 +1368,7 @@ const CHARDEF=[
 CHARDEF.forEach((c,i)=>{const id=1200+i;CHARBYID[id]={id,n:c[0],e:c[1],k:i};NAMES[id]=c[0];INV['Personnages'].push(id)});
 const COOKID=1300;CHARBYID[COOKID]={id:COOKID,n:'Cuisinier',e:'👨‍🍳',k:-1};NAMES[COOKID]='Cuisinier';INV['Restaurant'].push(COOKID);
 const WAITID=1301;CHARBYID[WAITID]={id:WAITID,n:'Serveur',e:'🤵',k:-1};NAMES[WAITID]='Serveur';INV['Restaurant'].push(WAITID);
+const CASHIERID=1302;CHARBYID[CASHIERID]={id:CASHIERID,n:'Caissier',e:'💁',k:-1};NAMES[CASHIERID]='Caissier';INV['Restaurant'].push(CASHIERID);
 /* ---- objets de restaurant enregistrés en dernier (pour ne pas décaler les identifiants existants) ---- */
 {
   {const dd=DEF[1];while(DEF.length<1400)DEF.push({t:dd.t,b:dd.b,s:dd.s})}
@@ -2473,7 +2474,7 @@ function saveNow(){
 function drawIcon(c,id){
   const cx=c.getContext('2d');cx.imageSmoothingEnabled=false;cx.clearRect(0,0,c.width,c.height);
   if(!id)return;
-  if(id>=ANIM0){const sp=SPBYID[id]||CHARBYID[id];cx.textAlign='center';cx.textBaseline='middle';cx.font=Math.floor(c.width*.78)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';cx.fillText(sp?sp.e:'?',c.width/2,c.height/2+1);return}
+  if(id>=ANIM0&&id<1400){const sp=SPBYID[id]||CHARBYID[id];cx.textAlign='center';cx.textBaseline='middle';cx.font=Math.floor(c.width*.78)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';cx.fillText(sp?sp.e:'?',c.width/2,c.height/2+1);return}
   if(FOODE[id]){cx.textAlign='center';cx.textBaseline='middle';cx.font=Math.floor(c.width*.78)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';cx.fillText(FOODE[id],c.width/2,c.height/2+1);return}
   const tt=(id===1)?0:DEF[id].s;
   cx.drawImage(atlas,(tt%TW)*TS,Math.floor(tt/TW)*TS,TS,TS,0,0,c.width,c.height);
@@ -2499,13 +2500,13 @@ function select(i){
   nameEl.textContent=NAMES[HOTBAR[i]]||'';nameTimer=1.6;
 }
 function setSlot(i,id){
-  if(!id||id<1||(id<ANIM0&&!DEF[id]))return;
+  if(!id||id<1||((id<ANIM0||id>=1400)&&!DEF[id]))return;
   HOTBAR[i]=id;refreshSlots();
   if(i===sel){nameEl.textContent=NAMES[id];nameTimer=1.6}
 }
 
 /* ---------- Inventaire ---------- */
-const ALL=[];for(let i=1;i<DEF.length;i++)if(i<ANIM0||i>=1400)ALL.push(i);ALL.push(1300,1301);
+const ALL=[];for(let i=1;i<DEF.length;i++)if(i<ANIM0||i>=1400)ALL.push(i);ALL.push(1300,1301,1302);
 SPECIES.forEach(sp=>ALL.push(sp.id));CHARDEF.forEach((c,i)=>ALL.push(1200+i));
 const CATS={'Tout':ALL};Object.keys(INV).forEach(k=>{CATS[k]=INV[k]});
 const invEl=document.getElementById('inv'),gridEl=document.getElementById('grid'),tabsEl=document.getElementById('tabs'),invName=document.getElementById('invname');
@@ -2951,7 +2952,8 @@ function doAction0(button,first){
     if(id===MTREEI){if(first)mtreePlace(h);return}
     if(id===COOKID){if(first)cookPlace();return}
     if(id===WAITID){if(first)waiterPlace();return}
-    if(id>=ANIM0){if(first&&creative){if(CHARBYID[id])pnjSpawnAtHit(id);else spawnAtHit(id)}return}
+    if(id===CASHIERID){if(first)cashierPlace();return}
+    if(id>=ANIM0&&id<1400){if(first&&creative){if(CHARBYID[id])pnjSpawnAtHit(id);else spawnAtHit(id)}return}
     if(id===ELWIRE&&ELWS[get(h.x,h.y,h.z)]){
       if(first){const w=ELWS[get(h.x,h.y,h.z)];
         if(keys['ShiftLeft']||keys['ShiftRight']){
@@ -4794,6 +4796,24 @@ function waiterPlace(){
   R.waiters.push(x+','+y+','+z);needSave=true;
   say('🤵 Serveur engagé ! Il s\'occupera de tes tables.','#9fe3a0');
 }
+function cashierPlace(){
+  if(!cur||mode==='menu')return;
+  const h=raycast();if(!h){say('Vise le sol, près de ta caisse.','#ffb3b3');return}
+  const x=h.x+(h.nx||0),y=h.y+(h.ny||0),z=h.z+(h.nz||0);
+  if(get(x,y,z)!==0&&!ISW[get(x,y,z)]){say('Il faut un espace libre.','#ffb3b3');return}
+  const R=cur.resto||(cur.resto={tables:[],cash:[]});if(!R.cashiers)R.cashiers=[];
+  R.cashiers.push(x+','+y+','+z);needSave=true;
+  say('💁 Caissier engagé ! Place-le près de ta caisse : il accueillera les clients qui paient.','#9fe3a0');
+}
+function cashierModal(e){
+  modalPause();
+  showModal(m=>{
+    m.appendChild(el('div','','💁 Caissier'));
+    const row=el('div','mrow'),fire=el('button','','Renvoyer le caissier'),no=el('button','','Fermer');
+    fire.addEventListener('click',()=>{const R=cur.resto;if(R&&R.cashiers){const i=R.cashiers.indexOf(e.home);if(i>=0)R.cashiers.splice(i,1);needSave=true}rsRemove(e);modalDone();say('Caissier renvoyé.','#ffd86b')});
+    no.addEventListener('click',modalDone);row.appendChild(fire);row.appendChild(no);m.appendChild(row);
+  });
+}
 function waiterModal(e){
   modalPause();
   showModal(m=>{
@@ -4859,6 +4879,7 @@ function privToggle(){
 }
 function hopOk(e,x,y,z,nx,nz){return !npcCol(e,nx,y+1.05,z)||!npcCol(e,x,y+1.05,nz)}
 function rsFreeAt(e,a,L){const nx=e.x+Math.sin(a)*L,nz=e.z+Math.cos(a)*L;
+  {const bb=get(Math.floor(nx),Math.floor(e.y),Math.floor(nz));if(bb===ADOOR||bb===ADOORT)return true}
   if(!npcCol(e,nx,e.y,nz)&&!ISW[get(Math.floor(nx),Math.floor(e.y),Math.floor(nz))])return true;
   return !npcCol(e,nx,e.y+1.05,nz)&&!npcCol(e,e.x,e.y+1.05,e.z)}
 function rsWalk(e,dt,tx,tz,sp){
@@ -4867,16 +4888,26 @@ function rsWalk(e,dt,tx,tz,sp){
   if(d>.15){
     let a=Math.atan2(dx,dz);moving=true;
     if(d>1.3){
-      if(rsFreeAt(e,a,.8)){if(e.avS){e.avC=(e.avC||0)+dt;if(e.avC>.3)e.avS=0}}
-      else{
-        e.avC=0;if(!e.avS)e.avS=e.avd||1;
-        if(e.stuck>2.5){e.avS=-e.avS;e.stuck=0}
-        let ok=false;
-        for(const k of [.6,1.2,1.9,2.6]){const q=k*e.avS;if(rsFreeAt(e,a+q,.8)){a+=q;ok=true;break}}
-        if(!ok){e.avS=-e.avS;a+=e.avS*1.2}
-        e.avd=e.avS;
+      if(e.avH>0){e.avH-=dt;if(rsFreeAt(e,a+e.avq,.8))a+=e.avq;else e.avH=0}
+      if(!(e.avH>0)){
+        if(rsFreeAt(e,a,.8)){if(e.avS){e.avC=(e.avC||0)+dt;if(e.avC>.3)e.avS=0}}
+        else{
+          e.avC=0;if(!e.avS)e.avS=e.avd||1;
+          if(e.stuck>2.5){e.avS=-e.avS;e.stuck=0}
+          let ok=false;
+          for(const k of [.6,1.2,1.9,2.6]){const q=k*e.avS;if(rsFreeAt(e,a+q,.8)){a+=q;e.avq=q;e.avH=.5;ok=true;break}}
+          if(!ok){e.avS=-e.avS;a+=e.avS*1.2;e.avq=e.avS*1.2;e.avH=.3}
+          e.avd=e.avS;
+        }
       }
-    }
+      /* garde-fou : s'il ne progresse pas, il change de côté puis se replace */
+      e.pgT=(e.pgT||0)+dt;
+      if(e.pgT>1.5){
+        if(e.pgx!==undefined&&Math.hypot(e.x-e.pgx,e.z-e.pgz)<.45){e.avS=-(e.avS||1);e.avH=0;e.noprog=(e.noprog||0)+1;if(e.noprog>=3){e.stuck=6;e.noprog=0}}
+        else e.noprog=0;
+        e.pgx=e.x;e.pgz=e.z;e.pgT=0;
+      }
+    }else{e.pgT=0;e.pgx=undefined}
     e.ang=a;
   }
   const vx=moving?Math.sin(e.ang)*sp:0,vz=moving?Math.cos(e.ang)*sp:0;
@@ -4975,7 +5006,7 @@ function updateADoors(dt){
     let near=false;
     const cells=[[x,z]];for(const d of [[1,0],[-1,0],[0,1],[0,-1]])if(get(x+d[0],y,z+d[1])===ADOOR)cells.push([x+d[0],z+d[1]]);
     for(const w of who){if(w.sit)continue;if(w===P&&riding)continue;if(Math.abs(w.y-y)>2.2)continue;
-      for(const c of cells){const ddx=Math.max(Math.abs(w.x-c[0]-.5)-.5,0),ddz=Math.max(Math.abs(w.z-c[1]-.5)-.5,0);if(Math.hypot(ddx,ddz)<=1){near=true;break}}
+      for(const c of cells){const ddx=Math.max(Math.abs(w.x-c[0]-.5)-.5,0),ddz=Math.max(Math.abs(w.z-c[1]-.5)-.5,0);if(Math.hypot(ddx,ddz)<=(w===P?1:1.8)){near=true;break}}
       if(near)break}
     const l0=(y*CS+(z&15))*CS+(x&15),l1=((y+1)*CS+(z&15))*CS+(x&15);
     if(!ch.od)ch.od=new Set();
@@ -4993,11 +5024,11 @@ function updateResto(dt,light){
     const cooks=((cur.resto.cooks)||[]).filter(k=>{const a=k.split(',').map(Number);return Math.hypot(a[0]-P.x,a[2]-P.z)<80});
     cooks.forEach(k=>{if(!RES.some(e=>e.kind==='k'&&e.home===k)){const a=k.split(',').map(Number),y=rsGround(a[0],a[2],a[1]);if(y!==null){const e=rsSpawn('k',a[0]+.5,y+.0001,a[2]+.5);e.home=k;e.hx=a[0]+.5;e.hz=a[2]+.5}}});
     ((cur.resto.waiters)||[]).forEach(k=>{const a=k.split(',').map(Number);if(Math.hypot(a[0]-P.x,a[2]-P.z)>80||RES.some(e=>e.kind==='w'&&e.home===k))return;const y=rsGround(a[0],a[2],a[1]);if(y!==null){const e=rsSpawn('w',a[0]+.5,y+.0001,a[2]+.5);e.home=k;e.tx=e.x;e.tz=e.z}});
-    if(near.length){((cur.resto.cash)||[]).forEach(k=>{const a=k.split(',').map(Number);if(!isCash(get(a[0],a[1],a[2]))||Math.hypot(a[0]-P.x,a[2]-P.z)>60||RES.some(e=>e.kind==='q'&&e.home===k))return;
-      const cells=[];for(const d of [[1,0],[-1,0],[0,1],[0,-1]]){const x=a[0]+d[0],z=a[2]+d[1];if(get(x,a[1],z)===0&&get(x,a[1]+1,z)===0)cells.push([x,z])}
-      if(cells.length<2)return;const c=cells[cells.length-1],y=rsGround(c[0],c[1],a[1]);if(y===null)return;
-      const e=rsSpawn('q',c[0]+.5,y+.0001,c[1]+.5);e.home=k;e.hx=c[0]+.5;e.hz=c[1]+.5;e.cashk=a;e.g.rotation.y=Math.atan2(a[0]+.5-e.hx,a[2]+.5-e.hz)})}
-    if(!near.length&&!cooks.length&&!((cur.resto.waiters||[]).length)){if(RES.length)restoClear()}
+    ((cur.resto.cashiers)||[]).forEach(k=>{const a=k.split(',').map(Number);if(Math.hypot(a[0]-P.x,a[2]-P.z)>80||RES.some(e=>e.kind==='q'&&e.home===k))return;const y=rsGround(a[0],a[2],a[1]);if(y===null)return;
+      const e=rsSpawn('q',a[0]+.5,y+.0001,a[2]+.5);e.home=k;e.hx=a[0]+.5;e.hz=a[2]+.5;
+      let bc=null,bd=1e9;((cur.resto.cash)||[]).forEach(q=>{const c=q.split(',').map(Number);if(!isCash(get(c[0],c[1],c[2])))return;const d=Math.hypot(c[0]-a[0],c[2]-a[2]);if(d<bd&&d<10){bd=d;bc=c}});
+      e.cashk=bc;if(bc)e.g.rotation.y=Math.atan2(bc[0]+.5-e.hx,bc[2]+.5-e.hz)});
+    if(!near.length&&!cooks.length&&!((cur.resto.waiters||[]).length)&&!((cur.resto.cashiers||[]).length)){if(RES.length)restoClear()}
     else if(near.length){
     }
   }
@@ -5181,6 +5212,7 @@ function updateResto(dt,light){
         if(e.go){const d=rsWalk(e,dt,e.go[0],e.go[1],1.2);if(e.moving)e.g.rotation.y=e.ang;if(e.stuck>5){rsPlace(e,e.go[0],e.y,e.go[1]);e.stuck=0}}
       }
     }
+    if(e.kind==='q'){if(e.bub.userData.t){e.qt=(e.qt||0)+dt;if(e.qt>3.5){setBubble(e.bub,'');e.qt=0}}else e.qt=0}
     rsPose(e,dt);
     if(e.kind==='k'&&e.working){e.armL.rotation.x=-1.0+Math.sin(e.ph*3)*.45;e.armR.rotation.x=-1.0-Math.sin(e.ph*3)*.45}
     e.g.position.set(e.x,e.y,e.z);
@@ -5206,7 +5238,7 @@ function rsClick(h){
   const e=rsAt(h);if(!e)return false;
   if(e.kind==='w'){say('Serveur : Bonjour patron, je m\'occupe de la salle !','#ffe9a8');waiterModal(e);return true}
   if(e.kind==='k'){if(!e.kready){const mi=cookMissing(Math.floor(e.hx),Math.floor(e.y),Math.floor(e.hz));if(mi.length)say('👨‍🍳 Cuisinier : Il me manque '+mi.join(', ')+' !','#ffe9a8')}const pl=RS.plates.find(p=>p.player);if(pl){rsDropPlate(pl);say('😋 Tu manges '+pl.dish[0]+' '+pl.dish[1]+' : délicieux !','#9fe3a0');return true}cookModal(e);return true}
-  if(e.kind==='q'){say('Caissier : Bonjour patron, la caisse est à jour !','#ffe9a8');return true}
+  if(e.kind==='q'){say('Caissier : Bonjour patron, la caisse est à jour !','#ffe9a8');cashierModal(e);return true}
   if(e.st==='seated'){rsTakeOrder(e);say('📝 Commande prise : '+e.dish[0]+' '+e.dish[1]+(e.st==='cooking'?' — transmise au cuisinier.':'. Clic droit à nouveau pour le servir.'),'#ffe9a8')}
   else if(e.st==='cooking'||e.st==='ready')say('Client : J\'attends mon plat…','#ffe9a8');
   else if(e.st==='ordered'){rsFree(e);rsServe(e);say('🍽️ Servi ! Bon appétit.','#9fe3a0')}
