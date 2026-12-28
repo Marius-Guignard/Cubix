@@ -1629,7 +1629,7 @@ function colInfo(x,z){
   const moist=stretch(fbm(x/280-700,z/280+900,2));
   let bio;
   if(h<=SEA)bio=0;else if(h<=SEA+2)bio=1;
-  else if(h>SEA+(V5?40:46))bio=7;else if(h>SEA+(V5?30:32))bio=6;
+  else if(h>SEA+(V5?40:46))bio=7;else if(h>SEA+(V5?24:32))bio=6;
   else if(temp<(V5?.22:.3))bio=5;else if(temp>(V5?.55:.62)&&moist<.55)bio=4;
   else if(moist>(V2?.47:.55))bio=3;else bio=2;
   if(lakeT>0&&h>SEA&&h<=SEA+3)bio=1;
@@ -7351,6 +7351,48 @@ function trainsEvery(N){
   needSave=true;
   say(c+' métro(s) posé(s), un tous les '+N+' blocs sur une voie de '+full.length+' blocs.','#a8e6ff');
 }
+const AMENE=[
+ ['💧 Dans l\'eau',(c)=>c.bio===0&&c.h<=SEA-3],
+ ['⛰️ Sur de la roche',(c)=>c.bio===6&&c.temp>=(V5?.3:.42),(c)=>c.bio===6||c.bio===7],
+ ['🌳 Dans la nature',(c)=>(c.bio===2||c.bio===3)&&c.h>SEA+3],
+ ['❄️ Dans la neige',(c)=>c.bio===5||c.bio===7||(c.bio===6&&c.temp<(V5?.3:.42))],
+ ['🏜️ Dans le désert',(c)=>c.bio===4],
+ ['🏖️ Sur une plage',(c)=>c.bio===1&&c.h>=SEA+1],
+ ['📈 Endroit très pentu',(c,x,z)=>c.bio>=2&&amSlope(x,z,c.h)>=6],
+ ['📉 Endroit très peu pentu',(c,x,z)=>c.bio>=2&&c.h>SEA+3&&amSlope(x,z,c.h)<=1]
+];
+function amSlope(x,z,h){let m=0;for(const d of [[3,0],[-3,0],[0,3],[0,-3]]){m=Math.max(m,Math.abs(colInfo(x+d[0],z+d[1]).h-h))}return m}
+function amFind(L){
+  const sets=[L.map(i=>AMENE[i][1])];
+  if(L.length===1&&AMENE[L[0]][2])sets.push([AMENE[L[0]][2]]);
+  for(const fs of sets){
+    for(let r=24;r<=3000;r+=r<400?16:48){
+      const n=Math.max(16,Math.round(r/10)),o=Math.random()*6.283;
+      for(let a=0;a<n;a++){const x=Math.round(P.x+Math.cos(o+a*6.2832/n)*r),z=Math.round(P.z+Math.sin(o+a*6.2832/n)*r);
+        const c=colInfo(x,z);if(fs.every(f=>f(c,x,z)))return[x,z]}}
+  }
+  return null}
+function amenePlace(L){
+  if(typeof L==='number')L=[L];
+  const f=amFind(L);
+  if(!f){say('Aucun endroit avec ce mélange trouvé à moins de 3000 blocs.','#ff8a8a');return}
+  P.x=f[0]+.5;P.z=f[1]+.5;ensureNear();updateChunks(Infinity,3);
+  P.y=(L.includes(0)?SEA+1.5:groundY(f[0],f[1])+2);P.vy=0;
+  say('Te voilà : '+L.map(i=>AMENE[i][0].replace(/^\S+\s/,'')).join(' + ')+'.','#8be28b')}
+function ameneMenu(){
+  modalPause();
+  showModal(m=>{
+    m.appendChild(el('div','','🧭 Amène-moi… (choisis une ou plusieurs choses)'));
+    const col=el('div',''),sel=new Set();col.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0';
+    const go=el('button','','Y aller');
+    const upd=()=>{go.disabled=!sel.size;go.style.opacity=sel.size?1:.5};
+    AMENE.forEach((a,i)=>{const b=el('button','',a[0]);b.addEventListener('click',()=>{if(sel.has(i)){sel.delete(i);b.style.outline='';b.style.background=''}else{sel.add(i);b.style.outline='2px solid #8be28b';b.style.background='rgba(139,226,139,.25)'}upd()});col.appendChild(b)});
+    m.appendChild(col);
+    const row=el('div','mrow'),no=el('button','','Fermer');
+    go.addEventListener('click',()=>{if(!sel.size)return;const L=[...sel].sort((x,y)=>x-y);modalDone();amenePlace(L)});
+    no.addEventListener('click',modalDone);row.appendChild(go);row.appendChild(no);m.appendChild(row);upd();
+  });
+}
 function runCommand(line){
   const l0=(line||'').trim();
   const c0=norm((l0.split(/\s+/)[0]||'').replace(/^\//,''));
@@ -7364,6 +7406,7 @@ function runCommand0(line){
   if(line[0]!=='/'){say('<Vous> '+line);return}
   const parts=line.slice(1).trim().split(/\s+/),cmd=norm(parts[0]||''),args=parts.slice(1);
   let _m;
+  if(/^amen(e|er)?[-_]?(moi)?$/.test(cmd)){ameneMenu();return}
   if(cmd==='creer_tour'||cmd==='tour'||cmd==='delimiter_tour'){createTower();return}
   if(cmd==='supprimer_tours'||cmd==='supprimer_tour'){deleteTowers();return}
   if((_m=/^metros?_?(\d+)$/.exec(cmd))||(cmd==='metros'&&args[0])){trainsEvery(Math.max(10,parseInt(_m?_m[1]:args[0],10)||800));return}
@@ -7388,7 +7431,7 @@ function runCommand0(line){
     setWeather(t,false);say('Météo fixée : '+WXN[t]+'. (/meteo auto pour la laisser changer)','#a8e6ff');return}
   switch(cmd){
     case 'aide':case 'help':case '?':
-      say((MP.me?'Connecté : /ajouter (inviter une personne) · /micro · ':'')+'Commandes : /restaurant (table visée) · /sapin N (hauteur du sapin) · /annuler (ou Ctrl+Z) · /vagues 1-4 (puissance) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
+      say((MP.me?'Connecté : /ajouter (inviter une personne) · /micro · ':'')+'Commandes : /amène-moi (menu de lieux) · /restaurant (table visée) · /sapin N (hauteur du sapin) · /annuler (ou Ctrl+Z) · /vagues 1-4 (puissance) · /carte (afficher/masquer la carte) · /creer_plage (dans l\'eau, face à la rive) · /son on|off · /météo clair|nuageux|pluie|neige|orage|auto · /créer_village · /supprimer_village [n|tous] · /position_villages · /tp_village n · /cote · /église [petite] · /pont bois|pierre [n] · /rivière [n] · /ferme · /animal nom [n] · /animaux · /supprimer_animaux · /prolonger_voie 4000 · /arrets_700 · /supprimer_voie · /supprimer_villageois · /heure jour|nuit · /tp x [y] z · /position · /graine · /vol · /rendu n','#ffd86b');break;
     case 'creer_village':case 'village':{
       const r=createVillage();
       say('Village créé devant vous : '+r.houses+' maisons et '+r.villagers+' villageois'+(r.port?', avec un port !':'.')+' Clic droit sur un villageois pour lui parler. /position_villages','#8be28b');break;}
