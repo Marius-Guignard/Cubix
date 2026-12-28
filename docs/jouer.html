@@ -1282,7 +1282,7 @@ let SAPB=0,SAPM=0,SAPT=0,SAPH=4;
   try{const q=parseInt(localStorage.getItem('cubix_saph'));if(q>=2&&q<=16)SAPH=q}catch(e){} }
 /* ---- restaurant : tables, chaises, caisse ---- */
 var RS_READY=false;
-let RTAB=0,RCH=0,CASH=0,RCOUNT=0,ADOOR=0,ADOORT=0,ADET=0;const ADETSET=new Set();const RCHSET=new Set(),CASHSET=new Set();const isCash=b=>CASHSET.has(b);
+let RTAB=0,RCH=0,CASH=0,RCOUNT=0,ADOOR=0,ADOORT=0,ADET=0,DPANEL=0;const DPSET=new Set(),DPK={};const ADETSET=new Set();const RCHSET=new Set(),CASHSET=new Set();const isCash=b=>CASHSET.has(b);
 INV['Restaurant']=[];
 {
   const clothT=newTile((x,y)=>{const q=((x>>2)+(y>>2))&1;return q?[196,40,44,255]:[250,248,244,255]});
@@ -1412,6 +1412,14 @@ const CASHIERID=1302;CHARBYID[CASHIERID]={id:CASHIERID,n:'Caissier',e:'💁',k:-
    MODELS[ADOOR]=mdl(bt);MODELS[ADOORT]=mdl(tt);
    const dtT=flat([150,150,146],4);ADET=reg('Restaurant','Détecteur de porte',dtT,dtT,dtT);ADETSET.add(ADET);
    COLORS.forEach(c=>{if(c[0]==='gris clair')return;const t=flat(c[2],4);ADETSET.add(reg('Restaurant','Détecteur de porte '+c[0],t,t,t))});
+   const RV=[[-1,0],[0,-1],[0,1],[1,0]];   // vecteur « droite » du joueur pour chaque variante (0:face +z, 1:face -x, 2:face +x, 3:face -z)
+   const mkPb=k=>newTile((x,y)=>{const e=Math.min(x,y,15-x,15-y);if(e<1)return[40,42,46,255];const wx=x-7.5,wz=y-7.5,sr=wx*RV[k][0]+wz*RV[k][1],sp=-wx*RV[k][1]+wz*RV[k][0];
+     if(Math.abs(sp)<=3.6){if(sr>=-6.5&&sr<=-3.5)return Math.abs(sp)>2.6||sr<-5.6||sr>-4.5?[120,20,20,255]:[225,40,40,255];if(sr>=-1.5&&sr<=1.5)return Math.abs(sp)>2.6||Math.abs(sr)>.5&&false?[20,100,30,255]:[50,200,70,255];if(sr>=3.5&&sr<=6.5)return Math.abs(sp)>2.6||sr>5.6||sr<4.5?[20,50,130,255]:[55,110,235,255]}
+     return[70,74,80,255]});
+   const pgT=solidT([92,96,104]);
+   DPANEL=reg('Restaurant','Panneau de commande de porte',mkPb(0),pgT,pgT,true);DPSET.add(DPANEL);DPK[DPANEL]=0;
+   const dpm=t=>[[2,0,2,14,8,14,pgT],[2,8,2,14,8.6,14,t]];MODELS[DPANEL]=dpm(DEF[DPANEL].t);PASSB[DPANEL]=0;
+   {const vs=[DPANEL];for(let k=1;k<4;k++){const t=mkPb(k),v=reg(null,'Panneau de commande de porte ('+k+')',t,pgT,pgT,true);MODELS[v]=dpm(t);PASSB[v]=0;ITEMOF[v]=DPANEL;DPSET.add(v);DPK[v]=k;vs.push(v)}FURNV[DPANEL]=vs}
   }
 }
 
@@ -2509,7 +2517,7 @@ function setSlot(i,id){
 }
 
 /* ---------- Inventaire ---------- */
-const ALL=[];for(let i=1;i<DEF.length;i++)if(i<ANIM0||i>=1400)ALL.push(i);ALL.push(1300,1301,1302);
+const ALL=[];for(let i=1;i<DEF.length;i++)if(i<ANIM0||(i>=1400&&DPK[i]===undefined))ALL.push(i);ALL.push(1300,1301,1302);
 SPECIES.forEach(sp=>ALL.push(sp.id));CHARDEF.forEach((c,i)=>ALL.push(1200+i));
 const CATS={'Tout':ALL};Object.keys(INV).forEach(k=>{CATS[k]=INV[k]});
 const invEl=document.getElementById('inv'),gridEl=document.getElementById('grid'),tabsEl=document.getElementById('tabs'),invName=document.getElementById('invname');
@@ -2950,7 +2958,7 @@ function doAction0(button,first){
   else if(button===1){if(creative){let g2=get(h.x,h.y,h.z);if(ITEMOF[g2])g2=ITEMOF[g2];if(BASEOF[g2])g2=BASEOF[g2];setSlot(sel,g2)}}
   else if(button===2){
     {const hv=get(h.x,h.y,h.z);if(hv===VAGUE&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first){const e=(cur.waves||[]).find(s=>s[0]===h.x&&s[1]===h.y&&s[2]===h.z);if(e){e[3]=((e[3]||2)%4)+1;waveSig='';waveRecalc(true);say('Vagues : puissance '+e[3]+' / 4','#8be28b')}}return}}
-    {const hb=get(h.x,h.y,h.z);if((hb===ELSWON||hb===ELSWOFF)&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first)elecToggle(h.x,h.y,h.z);return}if(SIGNK[hb]!==undefined){if(first)openSign(h.x,h.y,h.z,SIGNK[hb]);return}if(hb===SPKID){if(first)openSpeaker(h.x,h.y,h.z);return}}
+    {const hb=get(h.x,h.y,h.z);if(DPSET.has(hb)&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first)dpanelPress(h);return}if((hb===ELSWON||hb===ELSWOFF)&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first)elecToggle(h.x,h.y,h.z);return}if(SIGNK[hb]!==undefined){if(first)openSign(h.x,h.y,h.z,SIGNK[hb]);return}if(hb===SPKID){if(first)openSpeaker(h.x,h.y,h.z);return}}
     const id=HOTBAR[sel];if(!id)return;
     if(id===METROID){if(first)placeTrainAt(h);return}
     if(id===BOARDI){if(first)boardPlace(h);return}
@@ -3065,7 +3073,7 @@ function raycast(){
     else{z+=sz;t=tz;tz+=dz;nx=0;ny=0;nz=-sz}
     if(t>6)return null;
     const b=get(x,y,z);
-    if(b!==0&&(!ISW[b]||ISW[b]===2)&&!LV[b]&&y>=0&&y<H)return{x,y,z,nx,ny,nz};
+    if(b!==0&&(!ISW[b]||ISW[b]===2)&&!LV[b]&&y>=0&&y<H)return{x,y,z,nx,ny,nz,t};
   }
   return null;
 }
@@ -5013,6 +5021,20 @@ function rsLeave(e){
   e.st='leave';
   const a=Math.random()*6.283;e.tx=e.x+Math.cos(a)*14;e.tz=e.z+Math.sin(a)*14;
 }
+function dpanelPress(h){
+  const R=cur&&cur.resto;if(!R||!R.adoors||!R.adoors.length){say('Aucune porte automatique à commander.','#ff8a8a');return}
+  const px=camera.position.x+dirV.x*(h.t||0),pz=camera.position.z+dirV.z*(h.t||0),RV=[[-1,0],[0,-1],[0,1],[1,0]][DPK[get(h.x,h.y,h.z)]||0];
+  const sr=((px-h.x-.5)*RV[0]+(pz-h.z-.5)*RV[1])*16,f=Math.max(0,Math.min(.999,(sr+6)/12)),btn=Math.floor(f*3);
+  let best=null,bd=1e9;
+  R.adoors.forEach(k=>{const a=k.split(',').map(Number);if(get(a[0],a[1],a[2])!==ADOOR)return;const d=Math.hypot(a[0]-h.x,a[1]-h.y,a[2]-h.z);if(d<bd&&d<=100){bd=d;best=a}});
+  if(!best){say('Aucune porte automatique à moins de 100 blocs.','#ff8a8a');return}
+  const seen=new Set([best.join()]),st=[best];
+  if(!R.dmode)R.dmode={};
+  const mode=btn===0?'closed':btn===1?'open':'auto';
+  while(st.length){const c=st.pop();if(mode==='auto')delete R.dmode[c.join()];else R.dmode[c.join()]=mode;
+    for(const dd of [[1,0],[-1,0],[0,1],[0,-1]]){const n=[c[0]+dd[0],c[1],c[2]+dd[1]];if(get(n[0],n[1],n[2])===ADOOR&&!seen.has(n.join())){seen.add(n.join());st.push(n)}}}
+  _adT=0;needSave=true;
+  say(btn===0?'🔴 Porte fermée (elle reste fermée jusqu\'au bouton vert).':btn===1?'🟢 Porte ouverte (elle reste ouverte jusqu\'au bouton rouge).':'🔵 Mode automatique (détecteurs).',btn===0?'#ff8a8a':btn===1?'#8be28b':'#8ab4ff')}
 let _adT=0;const ADH=new Map();
 function updateADoors(dt){
   _adT-=dt;if(_adT>0||!cur||!cur.resto||!cur.resto.adoors||!cur.resto.adoors.length)return;_adT=.15;
@@ -5036,7 +5058,7 @@ function updateADoors(dt){
   for(const a of doors){
     const x=a[0],y=a[1],z=a[2];
     const ch=chunkMap.get(ckey(x>>4,z>>4));if(!ch)continue;
-    const near=(ADH.get(a.join())||0)>now;
+    const md=R.dmode&&R.dmode[a.join()],near=md==='open'?true:md==='closed'?false:(ADH.get(a.join())||0)>now;
     const l0=(y*CS+(z&15))*CS+(x&15),l1=((y+1)*CS+(z&15))*CS+(x&15);
     if(!ch.od)ch.od=new Set();
     const open=ch.od.has(l0);
