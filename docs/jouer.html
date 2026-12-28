@@ -2614,7 +2614,9 @@ window.addEventListener('keydown',e=>{sndInit();
   if(e.code.startsWith('Digit')){const n=+e.code.slice(5),b=e.shiftKey?10:0;if(n>=1&&n<=9)select(b+n-1);else if(n===0)select(b+9)}   // 1-9 : cases 1-9 · 0 : case 10 · Maj+1…0 : cases 11-20
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false});
-window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;releaseHeld()});
+let lastBlur=-1e9;
+window.addEventListener('blur',()=>{lastBlur=performance.now();for(const k in keys)keys[k]=false;releaseHeld()});
+window.addEventListener('focus',()=>{if(mode==='game'&&active&&!invOpen&&!locked&&performance.now()-lastBlur<60000){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(_){}}});
 function applyHud(){
   const show=mode==='game'&&hud;
   ['info','name','hp','chat'].forEach(id=>{document.getElementById(id).style.display=show?'':'none'});
@@ -2629,7 +2631,7 @@ function pause(){
 }
 document.addEventListener('pointerlockchange',()=>{
   const was=locked;locked=document.pointerLockElement===canvas;
-  if(was&&!locked&&!invOpen&&mode==='game'&&active){if(asAnim){exitAnimal();return}if(performance.now()-asEscT<700)return;pause()}
+  if(was&&!locked&&!invOpen&&mode==='game'&&active){if(asAnim){exitAnimal();return}if(performance.now()-asEscT<700)return;if(!document.hasFocus()||performance.now()-lastBlur<1500)return;pause()}
 });
 document.addEventListener('mousemove',e=>{
   if(!active||invOpen||mode!=='game')return;
@@ -3281,16 +3283,18 @@ function soundTick(dt,dayF){
     const c=SND.ctx,t=c.currentTime;
     let cov=false;try{cov=wxCovered(P.x,P.y+EYE,P.z)}catch(e){}
     const R=Math.random,rn=WX.rain;
-    SND.rain.g.gain.setTargetAtTime(rn*(cov?.22:.55),t,.5);SND.rain.f.frequency.setTargetAtTime(cov?1800:4200,t,.3);
-    SND.rumb.g.gain.setTargetAtTime((rn*.35+WX.storm*.35)*(cov?.7:1),t,.6);
+    wxEncT-=dt;if(wxEncT<=0){wxEncT=.3;try{wxEncV=cov?wxEnclosure():0}catch(e){wxEncV=0}}
+    const mf=cov?(.16-.11*wxEncV):1;
+    SND.rain.g.gain.setTargetAtTime(rn*.55*mf,t,.35);SND.rain.f.frequency.setTargetAtTime(cov?(1100-500*wxEncV):4200,t,.3);
+    SND.rumb.g.gain.setTargetAtTime((rn*.35+WX.storm*.35)*(cov?.4-.25*wxEncV:1),t,.6);
     const gust=.7+.3*Math.sin(t*.55)*Math.sin(t*.23+1);
-    SND.wind.g.gain.setTargetAtTime((WX.storm*.5+WX.snow*.16+rn*.1)*(cov?.35:1)*gust,t,.5);
+    SND.wind.g.gain.setTargetAtTime((WX.storm*.5+WX.snow*.16+rn*.1)*(cov?.3-.2*wxEncV:1)*gust,t,.5);
     SND.wind.f.frequency.setTargetAtTime(340+420*(.5+.5*Math.sin(t*.4)),t,.4);
     // gouttes individuelles
     if(rn>.15){
       SND.drop+=dt*(10+30*rn);
       while(SND.drop>1){SND.drop--;
-        if(cov)sNoise(.04,.05*rn,1400+R()*900,'bandpass',0,3);
+        if(cov){if(R()<.5-.35*wxEncV)sNoise(.04,.025*rn*mf*4,1000+R()*700,'bandpass',0,3)}
         else sTone(2600+R()*3500,2000+R()*1500,.03,'sine',.012*rn)}
     }
     SND.amb-=dt;
@@ -4302,6 +4306,14 @@ function wxCovered(wx,wy,wz){
   if(i<0||k<0||i>=WXD||k>=WXD)return false;
   return wy<wxRoof[i*WXD+k]+1.2;
 }
+function wxSolid(x,y,z){const b=get(Math.floor(x),Math.floor(y),Math.floor(z));return b!==0&&!PASSB[b]&&b!==7}
+function wxEnclosure(){
+  let n=0;const ey=P.y+EYE;
+  for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]]){
+    let hit=false;for(let d=1;d<=7&&!hit;d++)if(wxSolid(P.x+dx*d,ey,P.z+dz*d)||wxSolid(P.x+dx*d,ey-1,P.z+dz*d))hit=true;
+    if(hit)n++}
+  return n/8}
+let wxEncV=0,wxEncT=0;
 function weatherTick(dt,dayF){
   if(WX.auto){WX.timer-=dt;if(WX.timer<=0)pickWeather()}
   const T=WXT[WX.type],k=Math.min(1,dt*.35);
