@@ -14,10 +14,10 @@
   #cross:after{top:10px;left:2px;height:2px;width:18px}
   #mmap{position:fixed;right:12px;top:10px;width:176px;height:176px;border:2px solid rgba(255,255,255,.75);border-radius:6px;box-shadow:0 2px 8px #0008;pointer-events:none;image-rendering:pixelated;display:none;z-index:4;background:#123}
   #info{position:fixed;left:12px;top:10px;font-size:13px;line-height:1.5;text-shadow:0 1px 3px #000;pointer-events:none}
-  #bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;gap:4px;padding:4px;background:rgba(0,0,0,.45);border-radius:8px;z-index:5}
-  .slot{position:relative;width:46px;height:46px;border:3px solid rgba(255,255,255,.25);border-radius:4px;background:rgba(0,0,0,.35);cursor:pointer;box-sizing:border-box}
+  #bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:none;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw;gap:3px;padding:4px;background:rgba(0,0,0,.45);border-radius:8px;z-index:5}
+  .slot{position:relative;width:42px;height:42px;border:3px solid rgba(255,255,255,.25);border-radius:4px;background:rgba(0,0,0,.35);cursor:pointer;box-sizing:border-box}
   .slot.sel{border-color:#fff;background:rgba(255,255,255,.18)}
-  .slot canvas{position:absolute;inset:3px;width:34px;height:34px;image-rendering:pixelated}
+  .slot canvas{position:absolute;inset:3px;width:30px;height:30px;image-rendering:pixelated}
   .slot span{position:absolute;left:3px;top:0;font-size:10px;text-shadow:0 1px 2px #000}
   .slot b{position:absolute;right:3px;bottom:1px;font-size:12px;text-shadow:0 1px 2px #000,0 0 3px #000}
   #name{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);font-size:14px;text-shadow:0 1px 3px #000;pointer-events:none}
@@ -160,7 +160,7 @@ const DEF=[null,{t:0,b:2,s:1},{t:2,b:2,s:2},{t:3,b:3,s:3},{t:4,b:4,s:4},{t:6,b:6
  DEF[12]=A(13);DEF[13]=A(14);DEF[14]=A(15);DEF[15]=A(16);DEF[16]=A(17);DEF[17]=A(18);DEF[18]=A(19);DEF[19]=A(20);DEF[20]=A(21);
  DEF[21]={t:9,b:9,s:22};DEF[22]=A(23);DEF[23]=A(24);DEF[24]=A(25);DEF[25]=A(26);DEF[26]={t:6,b:6,s:27};
  DEF[27]=A(28);DEF[28]=A(29);DEF[29]=A(30);DEF[30]=A(31);}
-const HOTBAR=[1,2,3,4,5,8,9,10,11];
+const NSL=20;const HOTBAR=[1,2,3,4,5,8,9,10,11];while(HOTBAR.length<NSL)HOTBAR.push(0);
 const WATER=7;
 const TRANSP=new Set([6,7,10]);
 const isOpaque=b=>b!==0&&!TRANSP.has(b);
@@ -2433,7 +2433,7 @@ function drawIcon(c,id){
   cx.drawImage(atlas,(tt%TW)*TS,Math.floor(tt/TW)*TS,TS,TS,0,0,c.width,c.height);
 }
 const slots=[],slotCv=[],slotCnt=[];
-for(let i=0;i<9;i++){
+for(let i=0;i<NSL;i++){
   const d=document.createElement('div');d.className='slot';
   const c=document.createElement('canvas');c.width=c.height=34;
   const s=document.createElement('span');s.textContent=i+1;
@@ -2443,7 +2443,7 @@ for(let i=0;i<9;i++){
   bar.appendChild(d);slots.push(d);slotCv.push(c);slotCnt.push(b);
 }
 function refreshSlots(){
-  for(let i=0;i<9;i++){
+  for(let i=0;i<NSL;i++){
     drawIcon(slotCv[i],HOTBAR[i]);
     slotCnt[i].textContent=(!creative&&HOTBAR[i])?(bag[HOTBAR[i]]||0):'';
   }
@@ -2558,13 +2558,13 @@ window.addEventListener('keydown',e=>{sndInit();
   else if(e.code==='KeyJ'&&creative)P.fast=!P.fast;
   else if(e.code==='KeyH'&&creative)P.noclip=!P.noclip;
   else if(e.code==='KeyR'&&!e.repeat&&curSign)rotateSign();
-  else if(e.code==='KeyB'&&!e.repeat)select((sel+8)%9);
-  else if(e.code==='KeyN'&&!e.repeat)select((sel+1)%9);
+  else if(e.code==='KeyB'&&!e.repeat)select((sel+NSL-1)%NSL);
+  else if(e.code==='KeyN'&&!e.repeat)select((sel+1)%NSL);
   else if(e.code==='F1'){e.preventDefault();hud=!hud;applyHud()}
   else if(e.code==='PageUp'||e.code==='NumpadAdd')setRD(RD+1);
   else if(e.code==='PageDown'||e.code==='NumpadSubtract')setRD(RD-1);
   else if(e.code==='Space'&&!e.repeat&&creative){const n=performance.now();if(n-lastSpace<280){P.fly=!P.fly;P.vy=0;lastSpace=0}else lastSpace=n}
-  if(e.code.startsWith('Digit')){const n=+e.code.slice(5);if(n>=1&&n<=9)select(n-1)}
+  if(e.code.startsWith('Digit')){const n=+e.code.slice(5),b=e.shiftKey?10:0;if(n>=1&&n<=9)select(b+n-1);else if(n===0)select(b+9)}   // 1-9 : cases 1-9 · 0 : case 10 · Maj+1…0 : cases 11-20
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false});
 window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;releaseHeld()});
@@ -2974,7 +2974,7 @@ canvas.addEventListener('mousedown',e=>{
 window.addEventListener('mouseup',e=>{held[e.button]=false});
 canvas.addEventListener('wheel',e=>{
   if(!active||invOpen)return;e.preventDefault();
-  select((sel+(e.deltaY>0?1:8))%9);
+  select((sel+(e.deltaY>0?1:NSL-1))%NSL);
 },{passive:false});
 function start(){
   active=true;overlay.style.display='none';canvas.focus();
@@ -5082,7 +5082,7 @@ function mpLoginModal(){
           const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),2500);
           const r=await fetch(c.replace(/\/$/,'')+'/adresse',{signal:ctl.signal});clearTimeout(tm);
           const j=await r.json();
-          if(j&&j.ws){if(!srv.value||srv.value!==j.ws)srv.value=j.ws;try{localStorage.setItem('cubix_srv',j.ws)}catch(_){}info.textContent='Adresse du serveur : '+j.ws+' (publiée automatiquement)';return}
+          if(j&&j.ws){MP.alts=j.alts||[];if(!srv.value||srv.value!==j.ws)srv.value=j.ws;MP.onAddr=a=>{srv.value=a;info.textContent='Adresse du serveur : '+a};try{localStorage.setItem('cubix_srv',j.ws)}catch(_){}info.textContent='Adresse du serveur : '+j.ws+' (publiée automatiquement)';return}
         }catch(_){}
       }
       info.textContent=srv.value?'Adresse du serveur : '+srv.value:'Serveur introuvable : ouvre la page du serveur et clique « Publier l’adresse ».';
@@ -5103,11 +5103,21 @@ function mpLoginModal(){
   });
 }
 function mpConnect(url,pre,pw,cb){
+  const alts=(MP.alts||[]).concat(['ws://192.168.1.21:8080','ws://localhost:8080']);
+  const list=[url].concat(alts).filter((u,i,a)=>u&&a.indexOf(u)===i&&!(location.protocol==='https:'&&u.startsWith('ws://')&&i>0));
+  let i=0;
+  const next=()=>{mpConnect1(list[i],pre,pw,e=>{
+    if(e==='Serveur injoignable.'&&i<list.length-1){i++;next();return}
+    if(!e){try{localStorage.setItem('cubix_srv',list[i])}catch(_){}if(MP.onAddr)MP.onAddr(list[i])}
+    cb(e)})};
+  next();
+}
+function mpConnect1(url,pre,pw,cb){
   if(!url||!pre){cb('Remplis le serveur et le prénom.');return}
   if(location.protocol==='https:'&&url.startsWith('ws://')){cb('Ce jeu en ligne demande une adresse sécurisée (wss://). Utilise l\'appli Windows pour une adresse ws://.');return}
   let ws;try{ws=new WebSocket(url)}catch(e){cb('Adresse du serveur invalide.');return}
   let done=false;const fin=e=>{if(done)return;done=true;clearTimeout(to);cb(e)};
-  const to=setTimeout(()=>{fin('Serveur injoignable.');try{ws.close()}catch(_){}},8000);
+  const to=setTimeout(()=>{fin('Serveur injoignable.');try{ws.close()}catch(_){}},3500);
   ws.onopen=()=>ws.send(JSON.stringify({type:'cxlogin',pre}));
   ws.onerror=()=>fin('Serveur injoignable.');
   ws.onmessage=ev=>{
@@ -5279,7 +5289,7 @@ try{mpUI()}catch(_){}
 setTimeout(()=>{try{
   if(localStorage.getItem('cubix_auto')!=='1'||MP.me)return;
   let sv=localStorage.getItem('cubix_srv');const pr=localStorage.getItem('cubix_pre');if(!sv||!pr)return;
-  (async()=>{try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),2000);const r=await fetch(sv.replace(/^ws/,'http').replace(/\/$/,'')+'/adresse',{signal:ctl.signal});const j=await r.json();if(j&&j.ws){sv=j.ws;localStorage.setItem('cubix_srv',sv)}}catch(_){}
+  (async()=>{try{const ctl=new AbortController();setTimeout(()=>ctl.abort(),2000);const r=await fetch(sv.replace(/^ws/,'http').replace(/\/$/,'')+'/adresse',{signal:ctl.signal});const j=await r.json();if(j&&j.ws){sv=j.ws;MP.alts=j.alts||[];localStorage.setItem('cubix_srv',sv)}}catch(_){}
     mpConnect(sv,pr,'',e=>{if(!e)mpUI()})})();
 }catch(_){}},600);
 /* ---------- Pouvoirs ---------- */
@@ -6739,7 +6749,7 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
   const all=document.getElementById('cmdall');
   const go2=line=>{closeCmd();runCommand(line)};
   const SEC=[
-   ['Constructions',[['Église','/eglise'],['Chapelle','/eglise petite'],['Pont en bois','/pont bois'],['Pont en pierre','/pont pierre'],['Rivière','/riviere'],['Ferme','/ferme'],['Restaurant (table visée)','/restaurant'],['Plage (face à la rive)','/creer_plage'],['Mur d’escalade','/mur_escalade'],['Sapin',{c:'/sapin',ph:'hauteur',d:'12'}]]],
+   ['Constructions',[['Église','/eglise'],['Chapelle','/eglise petite'],['Pont en bois','/pont bois'],['Pont en pierre','/pont pierre'],['Rivière','/riviere'],['Ferme','/ferme'],['Restaurant (table visée)','/restaurant'],['Restaurant (chaise visée)','/restaurant chaise'],['Plage (face à la rive)','/creer_plage'],['Mur d’escalade','/mur_escalade'],['Sapin',{c:'/sapin',ph:'hauteur',d:'12'}]]],
    ['Villages et villageois',[['Position des villages','/position_villages'],['Supprimer tous les villages','/supprimer_village tous'],['Supprimer les villageois','/supprimer_villageois'],['Aller au village',{c:'/tp_village',ph:'n°',d:'1'}]]],
    ['Animaux',[['Liste des animaux','/animaux'],['Supprimer les animaux','/supprimer_animaux'],['Ajouter un animal',{c:'/animal',ph:'nom [n]',d:'vache 3',w:130}]]],
    ['Moi et mes pouvoirs',[['Choisir un métier','/metier'],['Pouvoirs','/pouvoir'],['Voler / marcher','/vol'],['Ma position','/position'],['Aller à…',{c:'/tp',ph:'x z',d:'0 0'}]]],
@@ -7015,7 +7025,11 @@ function runCommand0(line){
       if(spawnAtHit(sp.id,n))say(sp.n+' ajouté.','#8be28b');
       break;}
     case 'restaurant':case 'resto':{
-      const h=raycast();if(!h){say('🍽️ Vise une table avec le curseur.','#ff8a8a');break}
+      let h=raycast();if(!h){say('🍽️ Vise une table (ou une chaise à côté d’une table) avec le curseur.','#ff8a8a');break}
+      {const c0=get(h.x,h.y,h.z),isCh=c0=>/^Chaise /.test(NAMES[c0]||'')||(FURNV[RCH]||[]).includes(c0),isTb=c0=>c0===RTAB||(/^Table /.test(NAMES[c0]||'')&&!/basse|chevet|restaurant/.test(NAMES[c0]||''));
+       if(isCh(c0)){let f=null;for(const d of [[0,-1],[1,0],[-1,0],[0,1]]){if(isTb(get(h.x+d[0],h.y,h.z+d[1]))){f={x:h.x+d[0],y:h.y,z:h.z+d[1]};break}}
+         if(!f){say('🍽️ Aucune table à côté de cette chaise : place une table juste à côté (à 1 bloc).','#ff8a8a');break}
+         h=f}}
       const id=get(h.x,h.y,h.z),nm=NAMES[id]||'';
       if(id!==RTAB&&!(/^Table /.test(nm)&&!/basse|chevet|restaurant/.test(nm))){say('🍽️ Vise une table (pas une table basse ni de chevet).','#ff8a8a');break}
       if(id!==RTAB)setBlock(h.x,h.y,h.z,RTAB);
@@ -7066,8 +7080,9 @@ function startGame(w){waveSig='';
   }
   bag=cur.bag||{};
   const def=creative?[1,2,3,4,5,8,9,10,11]:[0,0,0,0,0,0,0,0,0];
-  const hb=(cur.hotbar&&cur.hotbar.length===9)?cur.hotbar:def;const oldA=!cur.anim2;cur.anim2=1;
-  for(let i=0;i<9;i++)HOTBAR[i]=(hb[i]>=200&&hb[i]<1000&&!DEF[hb[i]])?(hb[i]<300?hb[i]+900:hb[i]+800):((oldA&&hb[i]>=1000&&hb[i]<1100)?hb[i]+100:hb[i]);
+  while(def.length<NSL)def.push(0);
+  const hb=(cur.hotbar&&cur.hotbar.length>=9)?cur.hotbar.slice():def;while(hb.length<NSL)hb.push(0);const oldA=!cur.anim2;cur.anim2=1;
+  for(let i=0;i<NSL;i++)HOTBAR[i]=(hb[i]>=200&&hb[i]<1000&&!DEF[hb[i]])?(hb[i]<300?hb[i]+900:hb[i]+800):((oldA&&hb[i]>=1000&&hb[i]<1100)?hb[i]+100:hb[i]);
   if(creative)for(let i=0;i<9;i++)if(!HOTBAR[i])HOTBAR[i]=def[i];
   clearWorld();
   P.fly=false;P.fast=false;P.noclip=false;P.vx=P.vy=P.vz=0;
