@@ -3967,7 +3967,7 @@ setInterval(()=>{try{
     for(const i of fix)genFix(cx*CS+(i&15),i>>8,cz*CS+((i>>4)&15));
     ch.gv=GENV})}
 }catch(e){}},1000);
-const GENCOST=5;   // € par minute
+const GENCOST=.5;   // € par minute (5 € pour 10 min)
 let _gcT=performance.now();
 setInterval(()=>{try{
   const nw=performance.now(),dtg=Math.min(3,(nw-_gcT)/1000);_gcT=nw;
@@ -4083,7 +4083,7 @@ function genModal(g,fresh){
       box.innerHTML='';
       box.appendChild(el('div','','⚡ Générateur sans fil — '+(g.on?'🟢 allumé':'🔴 éteint')));
       box.appendChild(el('div','','👤 Titulaire : '+(g.name||'—')));
-      box.appendChild(el('div','','💶 '+GENCOST+' € par minute tant qu\'il est allumé · solde : '+((cur.money||0).toFixed(2).replace('.',','))+' €'+((cur.genDebt||0)>=.01?' · facture à venir : '+cur.genDebt.toFixed(2).replace('.',',')+' €':'')));
+      box.appendChild(el('div','','💶 '+String(GENCOST).replace('.',',')+' € par minute (5 € pour 10 min) tant qu\'il est allumé · solde : '+((cur.money||0).toFixed(2).replace('.',','))+' €'+((cur.genDebt||0)>=.01?' · facture à venir : '+cur.genDebt.toFixed(2).replace('.',',')+' €':'')));
       const cfg=el('div','');cfg.style.cssText='margin:8px 0';
       const lab=el('div','','Rayon alimenté : '+g.r+' blocs');
       const sl=document.createElement('input');sl.type='range';sl.min=3;sl.max=100;sl.value=g.r;sl.style.width='100%';
@@ -4101,7 +4101,7 @@ function genModal(g,fresh){
       genList(box,g);
       const row2=el('div','mrow');
       const tg=el('button','',g.on?'🔴 Éteindre':'🟢 Allumer');tg.style.cssText='background:'+(g.on?'#c0392b':'#27ae60')+';color:#fff';
-      tg.addEventListener('click',()=>{if(!g.on&&!g.name){askName('⚡ Générateur : prénom du titulaire',cur.owner||'',n=>{g.name=n;if(!cur.owner)cur.owner=n;genModal(g,false)},()=>genModal(g,false));return}if(!g.on&&!(cur.mbox&&get(cur.mbox.x,cur.mbox.y,cur.mbox.z)===MBOX)&&(cur.money||0)<GENCOST){say('⚡ Il faut au moins '+GENCOST+' € pour l\'allumer.','#ff8a8a');return}g.on=!g.on;genApply(g);draw();say(g.on?'Générateur allumé.':'Générateur éteint.',g.on?'#8be28b':'#ff8a8a')});
+      tg.addEventListener('click',()=>{if(!g.on&&!g.name){askName('⚡ Générateur : prénom du titulaire',cur.owner||'',n=>{g.name=n;if(!cur.owner)cur.owner=n;genModal(g,false)},()=>genModal(g,false));return}if(!g.on&&!(cur.mbox&&get(cur.mbox.x,cur.mbox.y,cur.mbox.z)===MBOX)&&(cur.money||0)<GENCOST){say('⚡ Il faut au moins '+String(GENCOST).replace('.',',')+' € pour l\'allumer.','#ff8a8a');return}g.on=!g.on;genApply(g);draw();say(g.on?'Générateur allumé.':'Générateur éteint.',g.on?'#8be28b':'#ff8a8a')});
       const ok=el('button','','Fermer');ok.addEventListener('click',()=>{genApply(g);modalDone()});
       row2.appendChild(tg);row2.appendChild(ok);box.appendChild(row2)};
     draw()});
@@ -5319,14 +5319,16 @@ function updateResto(dt,light){
   }
   RS.spawn-=dt;
   if(RS.spawn<=0&&RS.tabs.length){
-    RS.spawn=14+Math.random()*14;
+    RS.spawn=4+Math.random()*5;
     const used=new Set(RES.filter(e=>e.seat).map(e=>e.seat.key)),opts=[];
     RS.tabs.forEach(t=>{if(Math.hypot(t[0]-P.x,t[2]-P.z)<70){const f=rsChairs(t).filter(c=>!used.has(c.key));if(f.length)opts.push(f)}});
     const ncust=RES.filter(e=>e.kind==='c').length;
-    if(opts.length&&ncust<12){
+    let nch=0;RS.tabs.forEach(t=>{if(Math.hypot(t[0]-P.x,t[2]-P.z)<70)nch+=rsChairs(t).length});
+    const CAP=Math.max(1,Math.round(nch*.9));
+    if(opts.length&&ncust<CAP){
       const r=Math.random(),want=r<.35?1:r<.65?2:r<.8?3:4;
       let pick=opts.filter(f=>f.length>=want);if(!pick.length)pick=opts;
-      const f=pick[Math.floor(Math.random()*pick.length)],n=Math.min(want,f.length,12-ncust);
+      const f=pick[Math.floor(Math.random()*pick.length)],n=Math.min(want,f.length,CAP-ncust);
       const c0=f[0];RS.gid=(RS.gid||0)+1;
       for(let tr=0;tr<16;tr++){
         const a=Math.random()*6.283,d=8+Math.random()*5,x=Math.floor(c0.x+Math.cos(a)*d),z=Math.floor(c0.z+Math.sin(a)*d),y=rsGround(x,z,c0.y);
