@@ -7357,8 +7357,8 @@ const AMENE=[
  ['🌳 Dans la nature',(c)=>(c.bio===2||c.bio===3)&&c.h>SEA+3],
  ['❄️ Dans la neige',(c)=>c.bio===5||c.bio===7||(c.bio===6&&c.temp<(V5?.3:.42))],
  ['🏜️ Dans le désert',(c)=>c.bio===4],
- ['🏖️ Sur une plage',(c)=>c.bio===1&&c.h>=SEA+1],
- ['📈 Endroit très pentu',(c,x,z)=>c.bio>=2&&amSlope(x,z,c.h)>=6],
+ ['🏖️ Sur une plage',(c,x,z)=>c.bio===1&&c.h>=SEA+1&&amShore(x,z)],
+ ['📈 Endroit très pentu',(c,x,z)=>c.bio>=2&&c.h>SEA+3&&amSlope(x,z,c.h)>=6&&!amWet(x,z)],
  ['📉 Endroit très peu pentu',(c,x,z)=>c.bio>=2&&c.h>SEA+3&&amSlope(x,z,c.h)<=1],
  ['🏞️ Proche d\'un lac',(c,x,z)=>c.bio>0&&amNear(x,z,amLake,22)],
  ['🚫🏞️ Loin d\'un lac',(c,x,z)=>c.bio>0&&!amNear(x,z,amLake,60)],
@@ -7366,10 +7366,12 @@ const AMENE=[
  ['🚫🏝️ Loin d\'une zone sableuse',(c,x,z)=>c.bio>1&&!amNear(x,z,amSand,60)]
 ];
 let amLakeAny=false;
-const amLake=c=>c.bio===0&&(amLakeAny||c.lake),amSand=c=>c.bio===1||c.bio===4;
+const amLake=c=>c.bio===0&&(amLakeAny||c.lake),amSand=(c,x,z)=>c.bio===4||(c.bio===1&&amShore(x,z));
+function amShore(x,z){let w=0;for(let a=0;a<8;a++){if(colInfo(Math.round(x+Math.cos(a*.7854)*10),Math.round(z+Math.sin(a*.7854)*10)).bio===0)w++}return w>=3}
 function amNear(x,z,f,R){
-  for(let r=R/3;r<=R+.1;r+=R/3)for(let a=0;a<8;a++){const c=colInfo(Math.round(x+Math.cos(a*.7854)*r),Math.round(z+Math.sin(a*.7854)*r));if(f(c))return true}
+  for(let r=R/3;r<=R+.1;r+=R/3)for(let a=0;a<8;a++){const xx=Math.round(x+Math.cos(a*.7854)*r),zz=Math.round(z+Math.sin(a*.7854)*r),c=colInfo(xx,zz);if(f(c,xx,zz))return true}
   return false}
+function amWet(x,z){for(const r of [4,8])for(const d of [[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,-.7],[.7,-.7],[-.7,.7]])if(colInfo(Math.round(x+d[0]*r),Math.round(z+d[1]*r)).bio===0)return true;return false}
 function amSlope(x,z,h){let m=0;for(const d of [[3,0],[-3,0],[0,3],[0,-3]]){m=Math.max(m,Math.abs(colInfo(x+d[0],z+d[1]).h-h))}return m}
 function amFind(L){
   const sets=[L.map(i=>AMENE[i][1])];
@@ -7384,17 +7386,35 @@ function amFind(L){
    }
   }
   amLakeAny=false;return null}
+function amFree(x,y,z){const b=get(x,y,z);return b===0||PASSB[b]===1&&!ISW[b]&&!LV[b]}
+function amSpot(x0,z0,water){
+  let best=null;
+  for(let r=0;r<=10&&!best;r++){
+    for(let dx=-r;dx<=r&&!best;dx++)for(let dz=-r;dz<=r&&!best;dz++){
+      if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;
+      const x=x0+dx,z=z0+dz;
+      let gy=-1;for(let y=H-2;y>=1;y--){const b=get(x,y,z);if(b!==0&&!(PASSB[b]===1&&!ISW[b])){gy=y;break}}
+      if(gy<1)continue;
+      const g=get(x,gy,z);
+      if(water){if(!ISW[g]||gy<SEA-1)continue;let ok=true;for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++)if(!ISW[get(x+a,gy,z+c)]||!amFree(x+a,gy+1,z+c))ok=false;if(ok)best=[x,z,gy+.9]}
+      else{if(ISW[g]||LV[g]||g===6||g===5||g===26||TRANSP.has(g))continue;
+        let ok=true;for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++)for(let h=1;h<=3;h++)if(!amFree(x+a,gy+h,z+c))ok=false;
+        if(ok)best=[x,z,gy+1.001]}
+    }
+  }
+  return best||[x0,z0,(water?SEA+1.5:groundY(x0,z0)+2)]}
 function amenePlace(L){
   if(typeof L==='number')L=[L];
   const f=amFind(L);
   if(!f){say('Aucun endroit avec ce mélange trouvé à moins de 3000 blocs.','#ff8a8a');return}
   P.x=f[0]+.5;P.z=f[1]+.5;ensureNear();updateChunks(Infinity,3);
-  P.y=(L.includes(0)?SEA+1.5:groundY(f[0],f[1])+2);P.vy=0;
+  const sp=amSpot(f[0],f[1],L.includes(0));P.x=sp[0]+.5;P.z=sp[1]+.5;P.y=sp[2];P.vy=0;P.fly=false;for(const k in keys)keys[k]=false;
+  try{canvas.focus()}catch(_){}
   say('Te voilà : '+L.map(i=>AMENE[i][0].replace(/^\S+\s/,'')).join(' + ')+'.','#8be28b')}
 function ameneMenu(){
   modalPause();
   showModal(m=>{
-    m.appendChild(el('div','','🧭 Amène-moi… (choisis une ou plusieurs choses)'));
+    m.style.maxHeight='88vh';m.style.overflowY='auto';m.appendChild(el('div','','🧭 Amène-moi… (choisis une ou plusieurs choses)'));
     const col=el('div',''),sel=new Set();col.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0';
     const go=el('button','','Y aller');
     const upd=()=>{go.disabled=!sel.size;go.style.opacity=sel.size?1:.5};
