@@ -1633,7 +1633,7 @@ function colInfo(x,z){
   else if(temp<(V5?.22:.3))bio=5;else if(temp>(V5?.55:.62)&&moist<.55)bio=4;
   else if(moist>(V2?.47:.55))bio=3;else bio=2;
   if(lakeT>0&&h>SEA&&h<=SEA+3)bio=1;
-  return{h,bio,temp,moist};
+  return{h,bio,temp,moist,lake:lakeT>0};
 }
 function cave(x,y,z){
   const n=vnoise(x/20+y*.06,z/20-y*.08);if(Math.abs(n-.5)>.05)return false;
@@ -7359,19 +7359,31 @@ const AMENE=[
  ['🏜️ Dans le désert',(c)=>c.bio===4],
  ['🏖️ Sur une plage',(c)=>c.bio===1&&c.h>=SEA+1],
  ['📈 Endroit très pentu',(c,x,z)=>c.bio>=2&&amSlope(x,z,c.h)>=6],
- ['📉 Endroit très peu pentu',(c,x,z)=>c.bio>=2&&c.h>SEA+3&&amSlope(x,z,c.h)<=1]
+ ['📉 Endroit très peu pentu',(c,x,z)=>c.bio>=2&&c.h>SEA+3&&amSlope(x,z,c.h)<=1],
+ ['🏞️ Proche d\'un lac',(c,x,z)=>c.bio>0&&amNear(x,z,amLake,22)],
+ ['🚫🏞️ Loin d\'un lac',(c,x,z)=>c.bio>0&&!amNear(x,z,amLake,60)],
+ ['🏝️ Proche d\'une zone sableuse',(c,x,z)=>c.bio>1&&c.bio!==4&&amNear(x,z,amSand,22)],
+ ['🚫🏝️ Loin d\'une zone sableuse',(c,x,z)=>c.bio>1&&!amNear(x,z,amSand,60)]
 ];
+let amLakeAny=false;
+const amLake=c=>c.bio===0&&(amLakeAny||c.lake),amSand=c=>c.bio===1||c.bio===4;
+function amNear(x,z,f,R){
+  for(let r=R/3;r<=R+.1;r+=R/3)for(let a=0;a<8;a++){const c=colInfo(Math.round(x+Math.cos(a*.7854)*r),Math.round(z+Math.sin(a*.7854)*r));if(f(c))return true}
+  return false}
 function amSlope(x,z,h){let m=0;for(const d of [[3,0],[-3,0],[0,3],[0,-3]]){m=Math.max(m,Math.abs(colInfo(x+d[0],z+d[1]).h-h))}return m}
 function amFind(L){
   const sets=[L.map(i=>AMENE[i][1])];
   if(L.length===1&&AMENE[L[0]][2])sets.push([AMENE[L[0]][2]]);
-  for(const fs of sets){
+  for(const pass of [0,1]){
+   amLakeAny=!!pass;if(pass&&!L.some(i=>i===8||i===9))break;
+   for(const fs0 of sets){const fs=fs0.slice().sort((p,q)=>(p.toString().includes('amNear')?1:0)-(q.toString().includes('amNear')?1:0));
     for(let r=24;r<=3000;r+=r<400?16:48){
       const n=Math.max(16,Math.round(r/10)),o=Math.random()*6.283;
       for(let a=0;a<n;a++){const x=Math.round(P.x+Math.cos(o+a*6.2832/n)*r),z=Math.round(P.z+Math.sin(o+a*6.2832/n)*r);
-        const c=colInfo(x,z);if(fs.every(f=>f(c,x,z)))return[x,z]}}
+        const c=colInfo(x,z);if(fs.every(f=>f(c,x,z))){amLakeAny=false;return[x,z]}}}
+   }
   }
-  return null}
+  amLakeAny=false;return null}
 function amenePlace(L){
   if(typeof L==='number')L=[L];
   const f=amFind(L);
