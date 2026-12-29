@@ -4098,29 +4098,74 @@ setInterval(()=>{try{
 const buses=[],BN=[];let busDrv=null,busHud=null,busHudT='';
 const BUSCONC=new Set();for(const k in NAMES){if(NAMES[k]==='Béton gris'||NAMES[k]==='Béton gris clair')BUSCONC.add(+k)}
 function buildBusModel(){
-  const g=new THREE.Group();
-  const WH=[236,238,242],BL=[30,90,170],DK=[40,40,46],GR=[170,176,186];
-  bx(g,2.3,.4,11.6,0,.4,0,DK);
-  bx(g,2.5,1.0,12,0,1.1,0,BL);bx(g,2.52,.12,12.02,0,1.3,0,WH);
-  glassBox(g,2.52,1.0,11.6,0,2.1,0);
-  for(let z=-5;z<=5;z+=2)bx(g,2.54,1.0,.12,0,2.1,z,WH);
-  bx(g,2.5,.2,12,0,2.7,0,WH);bx(g,1.2,.25,3,0,2.92,-1,GR);
-  glassBox(g,2.3,1.1,.05,0,2.1,6.02);
-  bx(g,1.7,.22,.06,0,2.55,6.04,[255,170,40]);
-  [-1,1].forEach(s=>{bx(g,.35,.2,.06,s*.8,.9,6.03,[255,240,160]);bx(g,.35,.2,.06,s*.8,.9,-6.03,[220,40,40])});
-  [-1,1].forEach(s=>[4,-3.5].forEach(z=>bx(g,.3,.8,.8,s*1.3,.4,z,[20,20,22])));
-  [3.2,-1.6].forEach(z=>{glassBox(g,.05,1.9,1.5,-1.28,1.55,z);bx(g,.07,1.95,.08,-1.29,1.55,z-.78,WH);bx(g,.07,1.95,.08,-1.29,1.55,z+.78,WH)});
-  bx(g,2.2,.05,11.4,0,.62,0,[90,90,96]);
-  for(let z=-4.8;z<=1.6;z+=1.4)[-1,1].forEach(s=>{bx(g,.5,.45,.9,s*.8,.88,z,[40,60,110]);bx(g,.5,.5,.1,s*.8,1.2,z-.4,[40,60,110])});
-  bx(g,.5,.45,.5,.55,.88,4.95,[60,60,70]);
-  bx(g,2.2,.5,.5,0,1.35,5.6,[50,50,56]);
-  const w=bx(g,.45,.06,.45,.55,1.55,5.1,[20,20,24]);w.rotation.x=-1.0;
-  g.rotation.order='YXZ';
+  const g=new THREE.Group(),U={wheels:[],front:[],doors:[]};
+  const WH=[241,242,238],GN=[31,138,91],GL=[28,42,49],RB=[21,23,24],PL=[44,48,53],PD=[28,31,34],TR=[61,66,72];
+  bx(g,2.55,2.75,12,0,1.72,0,WH);
+  bx(g,2.57,.8,12.02,0,.72,0,GN);
+  bx(g,2.58,1.05,10.4,0,2.3,-.5,GL);
+  bx(g,2.35,1.55,.06,0,2.05,6.01,GL);
+  bx(g,2.1,1.2,.06,0,2.35,-6.01,GL);
+  bx(g,1.7,.45,2.8,0,3.3,-1.5,[213,216,211]);
+  {const c=document.createElement('canvas');c.width=512;c.height=64;const x=c.getContext('2d');x.fillStyle='#050505';x.fillRect(0,0,512,64);x.fillStyle='#ffb000';x.font='700 40px monospace';x.textBaseline='middle';x.fillText('7  CIRCULAIRE',24,34);
+    const sg=new THREE.Mesh(new THREE.PlaneGeometry(2.1,.3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));sg.position.set(0,2.95,6.04);g.add(sg)}
+  [.95,-.95].forEach(x=>bx(g,.4,.18,.05,x,.75,6.03,[185,180,164]));
+  [1.05,-1.05].forEach(x=>bx(g,.3,.5,.05,x,1.0,-6.03,[90,20,16]));
+  /* portes (côté droit) */
+  const dm=new THREE.MeshBasicMaterial({color:0x2c3d45,transparent:true,opacity:.5,depthWrite:false});
+  for(const zc of [5.0,-.6])for(const sg of [-1,1]){const d=new THREE.Mesh(new THREE.BoxGeometry(.06,2.3,.6),dm);d.position.set(-1.29,1.55,zc+sg*.3);g.add(d);U.doors.push({m:d,base:zc+sg*.3,s:sg})}
+  /* roues */
+  const wg=new THREE.CylinderGeometry(.52,.52,.34,16);wg.rotateZ(Math.PI/2);const wm=new THREE.MeshBasicMaterial({color:0x151718});
+  for(const [x,z] of [[1.15,3.6],[-1.15,3.6],[1.15,-2.6],[-1.15,-2.6]]){
+    const w=new THREE.Mesh(wg,wm);
+    if(z>0){const pv=new THREE.Group();pv.position.set(x,.52,z);pv.add(w);g.add(pv);U.front.push(pv)}else{w.position.set(x,.52,z);g.add(w)}
+    U.wheels.push(w)}
+  /* cabine du conducteur */
+  bx(g,2.56,.18,.5,0,3.55,5.85,PD);
+  bx(g,2.56,.06,2.3,0,3.62,4.75,PL);
+  bx(g,2.56,.06,9.6,0,3.1,-1.2,PL);
+  [1.2,-1.2].forEach(x=>{const m=bx(g,.12,2.6,.14,x,2.3,5.97,PD);m.rotation.x=.05});
+  bx(g,.14,1.5,.14,1.26,2.02,4.25,PD);bx(g,.14,1.5,.14,-1.26,2.02,3.95,PD);
+  bx(g,.08,1.25,3.6,1.25,.95,4.1,PL);bx(g,.1,.1,3.6,1.25,1.6,4.1,TR);
+  bx(g,2.5,.42,1.3,0,1.38,5.37,PL);
+  bx(g,1.25,.1,.55,-.62,1.63,4.95,PL);
+  {const sc=new THREE.Group();sc.position.set(-.12,1.9,5.45);g.add(sc);sc.lookAt(.62,2.34,4.3);bx(sc,.6,.43,.05,0,0,-.03,[14,16,18]);
+    const sm=new THREE.Mesh(new THREE.PlaneGeometry(.54,.36),new THREE.MeshBasicMaterial({color:0x0b2a3a}));sm.position.z=.001;sc.add(sm);bx(sc,.08,.25,.08,0,-.3,-.06,PD)}
+  bx(g,2.52,.07,.25,0,1.61,5.92,TR);
+  bx(g,.26,.2,.22,-.9,1.7,5.5,[51,56,61]);
+  bx(g,2.5,.04,4.2,0,1.15,4.0,[58,61,64]);
+  bx(g,2.5,.04,5.6,0,1.15,-1.6,[70,72,76]);
+  /* tableau de bord rond */
+  {const bg2=new THREE.Group();bg2.position.set(.62,1.72,5.42);bg2.rotation.x=.35;g.add(bg2);bx(bg2,.95,.38,.25,0,0,0,PD);
+    const c=document.createElement('canvas');c.width=256;c.height=100;U.dc=c;U.dt=new THREE.CanvasTexture(c);
+    const fm=new THREE.Mesh(new THREE.PlaneGeometry(.9,.34),new THREE.MeshBasicMaterial({map:U.dt}));fm.rotation.y=Math.PI;fm.position.z=-.127;bg2.add(fm)}
+  /* volant */
+  {const sw=new THREE.Group();sw.position.set(.62,1.76,5.22);sw.rotation.x=.85;sw.scale.setScalar(.9);g.add(sw);
+    const spin=new THREE.Group();sw.add(spin);U.spin=spin;const mt=new THREE.MeshBasicMaterial({color:0x141618});
+    spin.add(new THREE.Mesh(new THREE.TorusGeometry(.3,.035,10,32),mt));
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.135,.135,.06,24),mt);hub.rotation.x=Math.PI/2;spin.add(hub);
+    [0,2.2,-2.2].forEach(a=>{const sp=bx(spin,.035,.24,.02,Math.sin(a)*-.15,Math.cos(a)*-.15,0,[20,22,24]);sp.rotation.z=a});
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,.6,10),mt);col.position.set(0,0,.3);col.rotation.x=Math.PI/2;sw.add(col)}
+  /* rétroviseurs */
+  for(const sd of [1,-1]){const mx=sd*1.78,mz=sd>0?6.2:6.75;
+    bx(g,.55,.05,.05,sd*1.5,2.75,mz-.05,PD);
+    const h=bx(g,.34,.58,.1,mx,2.38,mz,PD);h.rotation.y=sd*.3;
+    const gm=new THREE.Mesh(new THREE.PlaneGeometry(.28,.5),new THREE.MeshBasicMaterial({color:0x5f7480,side:THREE.DoubleSide}));gm.position.set(mx-sd*.02,2.38,mz-.06);gm.rotation.y=Math.PI+sd*.3;g.add(gm)}
+  g.rotation.order='YXZ';g.userData=U;
   return g}
 function addBus(x,y,z,yaw,pax){
   const g=buildBusModel();scene.add(g);
   const b={g,x,y,z,yaw,v:0,pax:pax||0,pitch:0,ty:y,srv:{},msgT:0};
   buses.push(b);busPlace(b);return b}
+function busAnim(b,dt){
+  const U=b.g.userData;if(!U||!U.wheels)return;
+  const inp=b===busDrv?((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0)):0;
+  b.st=(b.st||0)+(inp-(b.st||0))*Math.min(1,dt*5);
+  U.front.forEach(pv=>pv.rotation.y=b.st*.5);
+  U.wheels.forEach(w=>w.rotation.x+=b.v*dt/.52);
+  if(U.spin)U.spin.rotation.z=-b.st*2.2;
+  const op=(Object.keys(b.srv).length>0&&Math.abs(b.v)<.5)?1:0;b.dO=(b.dO||0)+(op-(b.dO||0))*Math.min(1,dt*4);
+  U.doors.forEach(d=>d.m.position.z=d.base+d.s*b.dO*.3);
+  if(b===busDrv&&U.dc){const k=Math.round(Math.abs(b.v)*3.6)+'|'+b.pax;if(U.dk!==k){U.dk=k;const x=U.dc.getContext('2d');x.fillStyle='#050a0e';x.fillRect(0,0,256,100);x.fillStyle='#3df08a';x.font='700 54px monospace';x.textAlign='center';x.fillText(String(Math.round(Math.abs(b.v)*3.6)),100,62);x.font='700 20px monospace';x.fillStyle='#9fd';x.fillText('km/h',100,88);x.fillStyle='#ffb000';x.font='700 26px monospace';x.fillText(b.pax+' pax',205,60);U.dt.needsUpdate=true}}}
 function busPlace(b){b.g.position.set(b.x,b.y,b.z);b.g.rotation.y=b.yaw;b.g.rotation.x=-b.pitch}
 function busRemove(b){const i=buses.indexOf(b);if(i>=0)buses.splice(i,1);if(busDrv===b){busDrv=null;busHudSet('')}scene.remove(b.g);needSave=true}
 function clearBuses(){buses.slice().forEach(b=>scene.remove(b.g));buses.length=0;busDrv=null;busHudSet('');BN.slice().forEach(bnRemove)}
@@ -4136,7 +4181,7 @@ function busProbe(x,z,yaw,y0){
     if(!BUSCONC.has(get(p[0],gy-1,p[1])))return{why:'conc'};
     if(Math.abs(gy-Y0)>3||get(p[0],gy+2,p[1])!==0)return{why:'obst'};
     hs.push(gy)}
-  for(const lz of [-5,0,5])for(const lx of [-1.1,1.1]){
+  for(const lz of [-5,0,5])for(const lx of [-1.3,1.3]){
     const p=pt(lx,lz);if(!chunkMap.has(ckey(p[0]>>4,p[1]>>4)))return{why:'load'};
     const gy=rsGround(p[0],p[1],Y0);if(gy===null||Math.abs(gy-Y0)>3)return{why:'obst'}}
   for(let i=1;i<hs.length;i++)if(Math.abs(hs[i]-hs[i-1])>1)return{why:'obst'};
@@ -4152,7 +4197,7 @@ function busAtRay(h){
   const o=camera.position;camera.getWorldDirection(dirV);let best=null,bd=7;
   for(const b of buses){
     const cy=b.y+1.6,rx=o.x-b.x,ry=o.y-cy,rz=o.z-b.z,c=Math.cos(b.yaw),s=Math.sin(b.yaw);
-    const lo=[rx*c-rz*s,ry,rx*s+rz*c],ld=[dirV.x*c-dirV.z*s,dirV.y,dirV.x*s+dirV.z*c],hs=[1.3,1.6,6.1];
+    const lo=[rx*c-rz*s,ry,rx*s+rz*c],ld=[dirV.x*c-dirV.z*s,dirV.y,dirV.x*s+dirV.z*c],hs=[1.45,1.75,6.1];
     let t0=-1e9,t1=1e9,ok=true;
     for(let i=0;i<3;i++){
       if(Math.abs(ld[i])<1e-6){if(Math.abs(lo[i])>hs[i]){ok=false;break}}
@@ -4168,10 +4213,10 @@ function busBoard(b){
 function busDismount(){
   const b=busDrv;if(!b)return;
   if(Math.abs(b.v)>.8){say('Arrête le bus (Espace) pour descendre.','#ff8a8a');return}
-  for(const c of [[-2.4,3.2],[2.4,3.2],[-2.4,-1.6],[2.4,-1.6]]){
+  for(const c of [[-2.4,5.0],[2.4,3.2],[-2.4,-.6],[2.4,-1.6]]){
     const p=busPt(b,c[0],c[1]),gy=rsGround(Math.floor(p[0]),Math.floor(p[1]),Math.floor(b.y));
     if(gy!==null&&!col(p[0],gy+.01,p[1])){P.x=p[0];P.y=gy+.01;P.z=p[1];busDrv=null;busHudSet('');b.v=0;needSave=true;say('Tu es descendu du bus.','#a8e6ff');return}}
-  const p=busPt(b,-2.4,3.2);P.x=p[0];P.y=b.y+3;P.z=p[1];busDrv=null;busHudSet('');b.v=0;needSave=true}
+  const p=busPt(b,-2.4,5.0);P.x=p[0];P.y=b.y+3;P.z=p[1];busDrv=null;busHudSet('');b.v=0;needSave=true}
 function busStopAdd(x,y,z){
   (cur.busStops||(cur.busStops=[])).push({x,y,z,n:10,cd:0});needSave=true;
   say('🚏 Arrêt de bus posé : une dizaine de personnes arrivent.','#a8e6ff')}
@@ -4198,7 +4243,7 @@ function bnStep(e,tx,tz,sp,dt){
   if(mv){e.g.rotation.y=Math.PI/2-ang;e.ph+=dt*7;const sw=Math.sin(e.ph)*.55;e.legL.rotation.x=sw;e.legR.rotation.x=-sw;e.armL.rotation.x=-sw*.6;e.armR.rotation.x=sw*.6;return 1}
   return -1}
 function busServe(b,s){
-  const door=busPt(b,-1.9,3.2);
+  const door=busPt(b,-1.8,5.0);
   const off=Math.min(b.pax,2+Math.floor(Math.random()*5));
   for(let i=0;i<off;i++){
     const gy=rsGround(Math.floor(door[0]),Math.floor(door[1]),Math.floor(b.y));
@@ -4227,10 +4272,10 @@ function updateBus(dt,light){
       else b.v=0;
     }
     if(b.tp!==undefined){b.y+=(b.ty-b.y)*Math.min(1,dt*8);b.pitch+=(b.tp-b.pitch)*Math.min(1,dt*8)}
-    busPlace(b)}
+    busPlace(b);busAnim(b,dt)}
   if(busDrv){
-    const b=busDrv,p=busPt(b,.55,4.3);
-    P.x=p[0];P.z=p[1];P.y=b.y+.6;P.vx=P.vy=P.vz=0;P.ground=true;
+    const b=busDrv,p=busPt(b,.62,4.3);
+    P.x=p[0];P.z=p[1];P.y=b.y+.72;P.vx=P.vy=P.vz=0;P.ground=true;
     busHudSet('🚌 '+Math.round(Math.abs(b.v)*3.6)+' km/h · passagers : '+b.pax+'/40'+(/bus/i.test(cur.job||'')?'':' · (choisis le métier Conducteur de bus pour être payé)'))}
   if(!cur)return;
   /* arrêts et personnes */
@@ -4260,7 +4305,7 @@ function updateBus(dt,light){
       const b=e.bus;
       if(!b||buses.indexOf(b)<0||Math.abs(b.v)>1.5||b.pax>=40){e.st='wait';bnWaitSpot(s,e)}
       else{
-        const door=busPt(b,-1.9,3.2),r=bnStep(e,door[0],door[1],2.2,dt);e.stk=r<0?e.stk+dt:0;
+        const door=busPt(b,-1.8,5.0),r=bnStep(e,door[0],door[1],2.2,dt);e.stk=r<0?e.stk+dt:0;
         if(Math.hypot(door[0]-e.x,door[1]-e.z)<1.3||e.stk>2.5){
           if(Math.hypot(door[0]-e.x,door[1]-e.z)<4){b.pax=Math.min(40,b.pax+1);s.n=Math.max(0,s.n-1);needSave=true;
             if(/bus/i.test(cur.job||'')){cur.money=Math.round(((cur.money||0)+1.5)*100)/100;rsMoneyUI()}
