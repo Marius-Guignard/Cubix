@@ -4096,8 +4096,9 @@ setInterval(()=>{try{
 }catch(e){}},1000);
 /* ---- bus ---- */
 const buses=[],BN=[];let busDrv=null,busHud=null,busHudT='';
-const BUSCONC=new Set();for(const k in NAMES){if(/^(Béton gris|Béton gris clair|Herbe|Terre|Terre labourée|Terre grossière|Podzol|Sable)$/.test(NAMES[k]))BUSCONC.add(+k)}
-function busGround(x,z,y0){const ok=b=>b===0||PASSB[b]===1;for(let y=y0+4;y>=y0-5;y--){const b=get(x,y-1,z);if(b!==0&&!ISW[b]&&!PASSB[b]&&ok(get(x,y,z))&&ok(get(x,y+1,z)))return y}return null}
+const BUSBAD=new Set();for(const k in NAMES){if(/^(Eau|Lave|Eau coulante \d|Lave coulante \d)$/.test(NAMES[k]||''))BUSBAD.add(+k)}
+const BUSCONC={has:id=>id!==0&&!BUSBAD.has(id)&&!ISW[id]&&!LV[id]};
+function busGround(x,z,y0){const ok=b=>b===0||PASSB[b]===1;for(let y=y0+4;y>=y0-5;y--){const b=get(x,y-1,z);if(b!==0&&!ISW[b]&&!LV[b]&&!BUSBAD.has(b)&&!PASSB[b]&&ok(get(x,y,z))&&ok(get(x,y+1,z)))return y}return null}
 const BMAT=new Map();
 function busBx(parent,w,h,d,x,y,z,c){
   const k=c.join(',');let o=BMAT.get(k);
@@ -4110,7 +4111,7 @@ function buildBusModel(){
   bx(g,2.55,2.75,12,0,1.72,0,WH);
   bx(g,2.57,.8,12.02,0,.72,0,GN);
   bx(g,2.58,1.05,10.4,0,2.3,-.5,GL);
-  {const ws=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.75,.05),new THREE.MeshBasicMaterial({color:0x5fd18a,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide}));ws.position.set(0,2.2,6.02);ws.renderOrder=5;g.add(ws)}
+  {const ws=new THREE.Mesh(new THREE.BoxGeometry(2.5,1.75,.05),new THREE.MeshBasicMaterial({color:0x7fe0a8,transparent:true,opacity:.14,depthWrite:false,fog:false,side:THREE.DoubleSide}));ws.position.set(0,2.2,6.02);ws.renderOrder=5;g.add(ws)}
   bx(g,2.1,1.2,.06,0,2.35,-6.01,GL);
   bx(g,1.7,.45,2.8,0,3.3,-1.5,[213,216,211]);
   {const c=document.createElement('canvas');c.width=512;c.height=64;const x=c.getContext('2d');x.fillStyle='#050505';x.fillRect(0,0,512,64);x.fillStyle='#ffb000';x.font='700 40px monospace';x.textBaseline='middle';x.fillText('7  CIRCULAIRE',24,34);
@@ -4253,7 +4254,7 @@ function placeBusAt(h){
   if(!creative){if(!(bag[BUSID]>0))return;bag[BUSID]--;refreshSlots()}
   const gy=busGround(h.x,h.z,h.y);const y=gy!==null?gy:h.y+1;
   const b=addBus(h.x+.5,y,h.z+.5,Math.atan2(-Math.sin(P.yaw),-Math.cos(P.yaw)),0);b.ty=y;needSave=true;
-  say('🚌 Bus posé (12 blocs). Clic droit dessus pour le conduire. Il roule sur le béton, l\'herbe et la terre.','#a8e6ff')}
+  say('🚌 Bus posé (12 blocs). Clic droit dessus pour le conduire. Il roule sur tout sauf l\'eau et la lave.','#a8e6ff')}
 function busAtRay(h){
   const o=camera.position;camera.getWorldDirection(dirV);let best=null,bd=7;
   for(const b of buses){
@@ -4338,7 +4339,7 @@ function updateBus(dt,light){
         if(r.ok){P.yaw+=dy;b.yaw=ny;b.x=nx;b.z=nz;b.ty=r.y;b.tp=r.pitch}
         else{
           b.v=0;b.msgT-=dt;
-          if(b.msgT<=0){b.msgT=3;say(r.why==='conc'?'🚌 Le bus ne roule que sur béton, herbe, terre ou sable.':r.why==='load'?'🚌 Terrain pas encore chargé.':'🚌 Obstacle ou pente trop raide (1 bloc maximum).','#ff8a8a')}}}
+          if(b.msgT<=0){b.msgT=3;say(r.why==='conc'?'🚌 Le bus ne roule pas sur l\'eau ni sur la lave.':r.why==='load'?'🚌 Terrain pas encore chargé.':'🚌 Obstacle ou pente trop raide (1 bloc maximum).','#ff8a8a')}}}
       else b.v=0;
     }
     if(b.tp!==undefined){b.y+=(b.ty-b.y)*Math.min(1,dt*8);b.pitch+=(b.tp-b.pitch)*Math.min(1,dt*8)}
