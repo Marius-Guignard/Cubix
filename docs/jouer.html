@@ -4129,22 +4129,24 @@ function buildBusModel(){
   bx(g,2.5,.42,1.3,0,1.38,5.37,PL);
   bx(g,1.25,.1,.55,-.62,1.63,4.95,PL);
   {const sc=new THREE.Group();sc.position.set(-.12,1.9,5.45);g.add(sc);sc.lookAt(.62,2.34,4.3);bx(sc,.6,.43,.05,0,0,-.03,[14,16,18]);
-    const sm=new THREE.Mesh(new THREE.PlaneGeometry(.54,.36),new THREE.MeshBasicMaterial({color:0x0b2a3a}));sm.position.z=.001;sc.add(sm);bx(sc,.08,.25,.08,0,-.3,-.06,PD)}
+    U.screen=new THREE.MeshBasicMaterial({map:busTopTex(),color:0xffffff});const sm=new THREE.Mesh(new THREE.PlaneGeometry(.54,.36),U.screen);sm.position.z=.001;sc.add(sm);bx(sc,.08,.25,.08,0,-.3,-.06,PD)}
   bx(g,2.52,.07,.25,0,1.61,5.92,TR);
   bx(g,.26,.2,.22,-.9,1.7,5.5,[51,56,61]);
   bx(g,2.5,.04,4.2,0,1.15,4.0,[58,61,64]);
   bx(g,2.5,.04,5.6,0,1.15,-1.6,[70,72,76]);
   /* tableau de bord rond */
   {const bg2=new THREE.Group();bg2.position.set(.62,1.72,5.42);bg2.rotation.x=.35;g.add(bg2);bx(bg2,.95,.38,.25,0,0,0,PD);
-    const c=document.createElement('canvas');c.width=256;c.height=100;U.dc=c;U.dt=new THREE.CanvasTexture(c);
-    const fm=new THREE.Mesh(new THREE.PlaneGeometry(.9,.34),new THREE.MeshBasicMaterial({map:U.dt}));fm.rotation.y=Math.PI;fm.position.z=-.127;bg2.add(fm)}
+    const c=document.createElement('canvas');c.width=512;c.height=200;U.dc=c;U.dt=new THREE.CanvasTexture(c);
+    const fm=new THREE.Mesh(new THREE.PlaneGeometry(.95,.38),new THREE.MeshBasicMaterial({map:U.dt}));fm.rotation.y=Math.PI;fm.position.z=-.126;bg2.add(fm)}
   /* volant */
   {const sw=new THREE.Group();sw.position.set(.62,1.76,5.22);sw.rotation.x=.85;sw.scale.setScalar(.9);g.add(sw);
     const spin=new THREE.Group();sw.add(spin);U.spin=spin;const mt=new THREE.MeshBasicMaterial({color:0x141618});
     spin.add(new THREE.Mesh(new THREE.TorusGeometry(.3,.035,10,32),mt));
     const hub=new THREE.Mesh(new THREE.CylinderGeometry(.135,.135,.06,24),mt);hub.rotation.x=Math.PI/2;spin.add(hub);
     [0,2.2,-2.2].forEach(a=>{const sp=bx(spin,.035,.24,.02,Math.sin(a)*-.15,Math.cos(a)*-.15,0,[20,22,24]);sp.rotation.z=a});
-    const col=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,.6,10),mt);col.position.set(0,0,.3);col.rotation.x=Math.PI/2;sw.add(col)}
+    const col=new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,.6,10),mt);col.position.set(0,0,.3);col.rotation.x=Math.PI/2;sw.add(col);
+    const hc=document.createElement('canvas');hc.width=hc.height=256;U.hc=hc;U.ht=new THREE.CanvasTexture(hc);
+    const hd=new THREE.Mesh(new THREE.CircleGeometry(.125,32),new THREE.MeshBasicMaterial({map:U.ht}));hd.position.z=-.06;hd.rotation.y=Math.PI;sw.add(hd)}
   /* rétroviseurs */
   for(const sd of [1,-1]){const mx=sd*1.78,mz=sd>0?6.2:6.75;
     bx(g,.55,.05,.05,sd*1.5,2.75,mz-.05,PD);
@@ -4156,6 +4158,37 @@ function addBus(x,y,z,yaw,pax){
   const g=buildBusModel();scene.add(g);
   const b={g,x,y,z,yaw,v:0,pax:pax||0,pitch:0,ty:y,srv:{},msgT:0};
   buses.push(b);busPlace(b);return b}
+let busTopRT=null,busTopCam=null,busTopN=0;
+function busTopTex(){if(!busTopRT){busTopRT=new THREE.WebGLRenderTarget(384,256);busTopCam=new THREE.PerspectiveCamera(2*Math.atan(2.55/48)*180/Math.PI,384/256,5,90)}return busTopRT.texture}
+function busTopRender(){
+  const b=busDrv;if(!b||!busTopRT)return;
+  if((busTopN++)%2)return;
+  const f=[Math.sin(b.yaw),Math.cos(b.yaw)],c=[b.x+f[0]*4.5,b.z+f[1]*4.5];
+  busTopCam.position.set(c[0],48+b.y,c[1]);busTopCam.up.set(f[0],0,f[1]);busTopCam.lookAt(c[0],b.y,c[1]);
+  const fn=scene.fog.near,ff=scene.fog.far;scene.fog.near=1000;scene.fog.far=2000;
+  renderer.setRenderTarget(busTopRT);renderer.render(scene,busTopCam);renderer.setRenderTarget(null);
+  scene.fog.near=fn;scene.fog.far=ff}
+function busDrawDash(b,U){
+  const kmh=Math.abs(b.v*3.6),rp=650+Math.min(1,kmh/60)*1850,A0=Math.PI*.75,A1=Math.PI*2.25;
+  const g=U.dc.getContext('2d');g.fillStyle='#0c0e10';g.fillRect(0,0,512,200);
+  const dial=(cx,val,max,label,marks)=>{const R=78,cy=104;g.strokeStyle='#d8dcd8';g.lineWidth=3;g.beginPath();g.arc(cx,cy,R,A0,A1);g.stroke();
+    for(let i=0;i<=marks;i++){const a=A0+i/marks*(A1-A0);g.beginPath();g.moveTo(cx+Math.cos(a)*(R-10),cy+Math.sin(a)*(R-10));g.lineTo(cx+Math.cos(a)*R,cy+Math.sin(a)*R);g.stroke()}
+    const a=A0+Math.min(1,val/max)*(A1-A0);g.strokeStyle='#ff5a2a';g.lineWidth=5;g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*(R-8),cy+Math.sin(a)*(R-8));g.stroke();
+    g.fillStyle='#aab';g.font='700 16px sans-serif';g.textAlign='center';g.fillText(label,cx,cy+48)};
+  dial(110,kmh,220,'km/h',11);dial(402,rp,3000,'tr/min ×1000',6);
+  const lamp=(x,on,col,t)=>{g.fillStyle=on?col:'#252a2e';g.beginPath();g.arc(x,40,11,0,7);g.fill();g.fillStyle=on?'#111':'#555';g.font='800 11px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,41);g.textBaseline='alphabetic'};
+  lamp(214,(b.dO||0)>.5,'#ffb000','P');lamp(256,false,'#e0442f','M');lamp(298,false,'#3aa64a','L');
+  g.fillStyle='#ffb000';g.font='700 34px monospace';g.textAlign='center';g.fillText(b.v<-.2?'R':(Math.abs(b.v)<.2?'N':'D'),256,120);
+  U.dt.needsUpdate=true;
+  const fuel=b.fuel===undefined?100:b.fuel,low=fuel<10,blink=low&&Math.floor(performance.now()/400)%2===0,h=U.hc.getContext('2d'),c=128;
+  h.fillStyle='#0b0d0f';h.fillRect(0,0,256,256);h.beginPath();h.arc(c,c,124,0,7);h.fillStyle='#14181b';h.fill();
+  const a0=Math.PI*.8,a1=Math.PI*2.2;h.lineWidth=14;h.strokeStyle='#2b3136';h.beginPath();h.arc(c,c,100,a0,a1);h.stroke();
+  h.strokeStyle='#e0442f';h.beginPath();h.arc(c,c,100,a0,a0+(a1-a0)*.05);h.stroke();
+  h.strokeStyle=low?'#e0442f':fuel<25?'#ffb000':'#3aa64a';h.beginPath();h.arc(c,c,100,a0,a0+(a1-a0)*fuel/100);h.stroke();
+  h.fillStyle='#aab3ad';h.font='800 22px sans-serif';h.textAlign='center';h.fillText('0',c+Math.cos(a0)*100-4,c+Math.sin(a0)*100+30);h.fillText('100',c+Math.cos(a1)*100+6,c+Math.sin(a1)*100+30);
+  h.fillStyle=blink?'#e0442f':'#fff';h.font='900 64px sans-serif';h.fillText(Math.floor(fuel)+' L',c,c+14);
+  h.fillStyle=low?'#ff6a5a':'#aab3ad';h.font='800 20px sans-serif';h.fillText(low?'RÉSERVE':'CARBURANT',c,c+46);
+  U.ht.needsUpdate=true}
 function busAnim(b,dt){
   const U=b.g.userData;if(!U||!U.wheels)return;
   const inp=b===busDrv?((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0)):0;
@@ -4165,7 +4198,7 @@ function busAnim(b,dt){
   if(U.spin)U.spin.rotation.z=-b.st*2.2;
   const op=(Object.keys(b.srv).length>0&&Math.abs(b.v)<.5)?1:0;b.dO=(b.dO||0)+(op-(b.dO||0))*Math.min(1,dt*4);
   U.doors.forEach(d=>d.m.position.z=d.base+d.s*b.dO*.3);
-  if(b===busDrv&&U.dc){const k=Math.round(Math.abs(b.v)*3.6)+'|'+b.pax;if(U.dk!==k){U.dk=k;const x=U.dc.getContext('2d');x.fillStyle='#050a0e';x.fillRect(0,0,256,100);x.fillStyle='#3df08a';x.font='700 54px monospace';x.textAlign='center';x.fillText(String(Math.round(Math.abs(b.v)*3.6)),100,62);x.font='700 20px monospace';x.fillStyle='#9fd';x.fillText('km/h',100,88);x.fillStyle='#ffb000';x.font='700 26px monospace';x.fillText(b.pax+' pax',205,60);U.dt.needsUpdate=true}}}
+  if(b===busDrv&&U.dc){b.dn=(b.dn||0)+1;if(b.dn%3===0)busDrawDash(b,U)}}
 function busPlace(b){b.g.position.set(b.x,b.y,b.z);b.g.rotation.y=b.yaw;b.g.rotation.x=-b.pitch}
 function busRemove(b){const i=buses.indexOf(b);if(i>=0)buses.splice(i,1);if(busDrv===b){busDrv=null;busHudSet('')}scene.remove(b.g);needSave=true}
 function clearBuses(){buses.slice().forEach(b=>scene.remove(b.g));buses.length=0;busDrv=null;busHudSet('');BN.slice().forEach(bnRemove)}
@@ -4208,7 +4241,7 @@ function busAtRay(h){
   return best}
 function busBoard(b){
   if(riding){say('Descends d\'abord du métro.','#ff8a8a');return}
-  busDrv=b;P.yaw=b.yaw+Math.PI;P.pitch=0;
+  busDrv=b;b.fuel=100;P.yaw=b.yaw+Math.PI;P.pitch=0;
   say('🚌 Tu conduis : ↑ avancer · ↓ reculer · ←/→ tourner · Espace freiner · clic droit pour descendre.','#a8e6ff')}
 function busDismount(){
   const b=busDrv;if(!b)return;
@@ -4261,7 +4294,7 @@ function updateBus(dt,light){
       if(keys.Space){b.v-=Math.sign(b.v)*Math.min(Math.abs(b.v),20*dt)}
       else if(acc){const opp=acc*b.v<0;b.v+=acc*(opp?12:(acc>0?4.5:3))*dt}
       else b.v-=Math.sign(b.v)*Math.min(Math.abs(b.v),2.2*dt);
-      b.v=Math.max(-3.5,Math.min(11,b.v));
+      b.v=Math.max(-3.5,Math.min(11,b.v));b.fuel=Math.max(0,(b.fuel===undefined?100:b.fuel)-Math.abs(b.v)*dt*.0004);
       if(Math.abs(b.v)>.01){
         const dy=b.v*Math.tan(steer*.5)/7*dt,ny=b.yaw+dy,nx=b.x+Math.sin(ny)*b.v*dt,nz=b.z+Math.cos(ny)*b.v*dt;
         const r=busProbe(nx,nz,ny,b.ty);
@@ -4888,7 +4921,7 @@ function frame(now){
   const h=(active&&!invOpen)?raycast():null;
   if(h){hl.visible=true;hl.position.set(h.x+.5,h.y+.5,h.z+.5)}else hl.visible=false;
   updateSignBtn(h);
-  renderer.render(scene,camera);
+  busTopRender();renderer.render(scene,camera);
   drawTowers();
   if(nameTimer>0){nameTimer-=dt;nameEl.style.opacity=Math.min(1,nameTimer*2)}
   saveT+=dt;if(saveT>12){saveT=0;if(needSave)saveNow()}
