@@ -4141,7 +4141,7 @@ function buildBusModel(){
   bx(g,2.5,.04,4.2,0,1.15,4.0,[58,61,64]);
   bx(g,2.5,.04,5.6,0,1.15,-1.6,[70,72,76]);
   /* tableau de bord (comme sur la photo) */
-  {const G=new THREE.Group();G.position.set(.62,2.0,5.33);G.rotation.x=.22;g.add(G);
+  {const G=new THREE.Group();G.position.set(.62,1.86,5.33);G.rotation.x=.22;g.add(G);
    const F=new THREE.Group();F.rotation.y=Math.PI;G.add(F);
    const mkC=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.minFilter=THREE.LinearFilter;return{c,t}};
    const MB=c=>new THREE.MeshBasicMaterial({color:c});
