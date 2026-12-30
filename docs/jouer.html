@@ -2877,7 +2877,7 @@ function updateTrains(dt){
       if(!chunkMap.has(ckey((t.cx+t.dx)>>4,(t.cz+t.dz)>>4))||!chooseDir(t)){t.v=0;posTrain(t,dt);continue}
     }
     if(dt>0){
-      const pw=railPowSet().has(t.cx+','+t.cy+','+t.cz);
+      const raw=railPowSet().has(t.cx+','+t.cy+','+t.cz);t.nopw=raw?0:(t.nopw||0)+dt;const pw=raw||t.nopw<2;
       if(pw){
         const lim=aheadLimit(t);
         t.v=Math.min(t.v+TACC*dt,t.zone||VMAX,lim);
@@ -4027,10 +4027,11 @@ let RPT=-9,RPC=0,RPS=new Set();
 function genRate(g){return(cur&&cur.rels&&cur.rels.some(r=>get(r.x,r.y,r.z)===RELEC&&genCovers(g,r.x,r.y,r.z)))?1:GENCOST}
 function railPowSet(){
   if(RPC-RPT<.5)return RPS;RPT=RPC;
-  const S=new Set(),L=cur&&cur.rels;
+  const S=new Set(),L=cur&&cur.rels;let unl=false;
   if(L&&L.length){
     const q=[],D=[[1,0],[-1,0],[0,1],[0,-1]];
     for(const r of L){
+      if(!chunkMap.has(ckey(r.x>>4,r.z>>4))){unl=true;continue}
       if(get(r.x,r.y,r.z)!==RELEC||genCtl(r.x,r.y,r.z)!==true)continue;
       for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let l=-3;l<=3;l++){
         if(i*i+j*j+l*l>12)continue;
@@ -4043,6 +4044,7 @@ function railPowSet(){
         if(!chunkMap.has(ckey(a>>4,e>>4)))continue;
         if(RAILB[get(a,b,e)]!==1)continue;
         const k=a+','+b+','+e;if(S.has(k))continue;S.add(k);q.push([a,b,e])}}}
+  for(const k of RPS){if(S.has(k))continue;if(unl){S.add(k);continue}const c=k.split(',');if(!chunkMap.has(ckey(c[0]>>4,c[2]>>4)))S.add(k)}
   RPS=S;return S}
 function genCtl(x,y,z){
   const L=cur&&cur.gens;if(!L||!L.length)return null;
@@ -4087,7 +4089,7 @@ function genHook(x,y,z,b,old){
   if(b===RELEC&&old!==RELEC&&cur){const L=cur.rels||(cur.rels=[]);if(!L.some(r=>r.x===x&&r.y===y&&r.z===z))L.push({x,y,z});needSave=true;RPT=-9}
   if(old===RELEC&&b!==RELEC&&cur&&cur.rels){cur.rels=cur.rels.filter(r=>!(r.x===x&&r.y===y&&r.z===z));needSave=true;RPT=-9}
   if(b===MBOX&&old!==MBOX&&byPlayer){
-    setTimeout(()=>askName('📮 Boîte aux lettres : entre ton prénom',cur.owner||'',n=>{cur.owner=n;cur.mbox={x,y,z,name:n,unread:false,t:0};needSave=true;say('📮 Boîte aux lettres au nom de '+n+'. Le facteur passe toutes les 10 minutes.','#8be28b')},()=>{setBlock(x,y,z,0)}),60);return}
+    setTimeout(()=>askName('📮 Boîte aux lettres : entre ton prénom',cur.owner||'',n=>{cur.owner=n;cur.mbox={x,y,z,name:n,unread:false,t:0};needSave=true;say('📮 Boîte aux lettres au nom de '+n+'. Le facteur passe toutes les 20 minutes.','#8be28b')},()=>{setBlock(x,y,z,0)}),60);return}
   if(old===MBOX&&b!==MBOX&&cur&&cur.mbox&&cur.mbox.x===x&&cur.mbox.y===y&&cur.mbox.z===z){cur.mbox=null;needSave=true;mbSync()}
   if(b===GEN&&old!==GEN&&byPlayer){
     const g={x,y,z,r:20,on:false,mode:'all',name:''};(cur.gens||(cur.gens=[])).push(g);needSave=true;GENV++;
@@ -4205,7 +4207,7 @@ function updateMail(dt){
 function mbOpen(x,y,z){
   const mb=cur.mbox;
   if(!mb||mb.x!==x||mb.y!==y||mb.z!==z){say('📮 Cette boîte aux lettres n\'est pas active (une seule par monde).','#ff8a8a');return}
-  if(!mb.unread){say('📮 La boîte est vide. Le facteur passe toutes les 10 minutes.','#cfd8e8');return}
+  if(!mb.unread){say('📮 La boîte est vide. Le facteur passe toutes les 20 minutes.','#cfd8e8');return}
   const g=(cur.gens||[]).find(q=>q.name)||{},nm=g.name||mb.name||cur.owner||'—';
   modalPause();
   showModal(m=>{
@@ -4231,7 +4233,7 @@ setInterval(()=>{try{
   mbSync();
   const mb=cur.mbox;if(!mb||!active||document.hidden)return;
   mb.t=(mb.t||0)+dt;
-  if(mb.t>=600){mb.t=0;if((cur.genDebt||0)>=.01)mbDeliver()}
+  if(mb.t>=1200){mb.t=0;if((cur.genDebt||0)>=.01)mbDeliver()}
 }catch(e){}},1000);
 /* ---- bus ---- */
 const _bv=new THREE.Vector3(),_be=new THREE.Euler(),_bq=new THREE.Quaternion(),_by=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI);
