@@ -2594,7 +2594,7 @@ function closeInv(){
 document.getElementById('invClose').addEventListener('click',closeInv);
 
 /* ---------- Touches des commandes ---------- */
-const CK_PLAIN={KeyC:['/carte','Afficher / masquer la carte'],KeyF:['/metier','Choisir mon métier'],KeyG:['/graine','Afficher la graine'],KeyO:['/restaurant','Table visée → restaurant'],KeyP:['/pays','Choisir un pays'],KeyU:['/cote','Aller à la côte'],KeyW:['/carte_tp','Carte du monde / téléportation'],KeyV:['/créer_village','Créer un village'],KeyX:['/position','Afficher la position'],KeyY:['/animaux','Liste des animaux'],
+const CK_PLAIN={KeyC:['/carte','Afficher / masquer la carte'],KeyF:['/metier','Choisir mon métier'],KeyG:['/graine','Afficher la graine'],KeyO:['/restaurant','Table visée → restaurant'],KeyP:['/pays','Choisir un pays'],KeyU:['/cote','Aller à la côte'],KeyW:['/carte_tp','Carte du monde / téléportation'],KeyL:['/plan','Plan du monde (zones privées)'],KeyV:['/créer_village','Créer un village'],KeyX:['/position','Afficher la position'],KeyY:['/animaux','Liste des animaux'],
  F2:['/église','Créer une église'],F3:['/pont bois','Pont en bois'],F4:['/rivière','Créer une rivière'],F6:['/creer_plage','Créer une plage'],F7:['/position_villages','Position des villages'],F8:['/supprimer_village','Supprimer un village'],F9:['/supprimer_villageois','Supprimer les villageois']};
 const CK_ALT={};
 const ckCyc={sapin:0,meteo:0,vagues:0,rendu:0,heure:0};
@@ -2951,6 +2951,7 @@ function doAction0(button,first){
   if(h&&button===2&&first){const hb0=get(h.x,h.y,h.z);if(hb0===TOMB||hb0===TOMT){const by=hb0===TOMT?h.y-1:h.y,n=tomN(h.x,h.z);setBlock(h.x,by,h.z,TOMJ);setBlock(h.x,by+1,h.z,0);const tid=ID('Tomate');if(!creative&&tid>0){bag[tid]=(bag[tid]||0)+n;refreshSlots()}say('🍅 Récolte : '+n+' tomate'+(n>1?'s':'')+' ! Le plant va repousser.','#9fe3a0');needSave=true;return}}
   if(first&&button===2&&!asAnim){const mb=mobAt(h);if(mb){becomeAnimal(mb);return}}
   if(!h)return;
+  if(zEditDenied(h.x,h.z))return;
   if(first&&button===0){
     const nt=performance.now();
     if(window.__lastPw&&nt-window.__lastPw.t<450){const pk0=window.__lastPw.pk;window.__lastPw=null;setPower(pk0);return}
@@ -4003,7 +4004,8 @@ let _gcT=performance.now();
 setInterval(()=>{try{
   const nw=performance.now(),dtg=Math.min(3,(nw-_gcT)/1000);_gcT=nw;
   if(mode!=='game'||!cur||!active||document.hidden||!cur.gens)return;
-  const on=cur.gens.filter(g=>g.on);if(!on.length)return;
+  let on=cur.gens.filter(g=>g.on);if(!on.length)return;
+  if(cur.zones&&cur.zones.length){const mine=[];for(const g of on){const q=zAt(g.x+.5,g.z+.5);if(q&&!zMine(q)){zAccAdd(q,-GENCOST/60*dtg)}else mine.push(g)}on=mine;if(!on.length)return}
   const per=on.length*GENCOST/60*dtg;
   if(cur.mbox&&get(cur.mbox.x,cur.mbox.y,cur.mbox.z)===MBOX){cur.genDebt=(cur.genDebt||0)+per;needSave=true;return}
   if((cur.money||0)<per){on.forEach(g=>{g.on=false;genApply(g)});say('⚡ Plus assez d\'argent : générateur'+(on.length>1?'s éteints.':' éteint.'),'#ff8a8a');rsMoneyUI();return}
@@ -4296,7 +4298,7 @@ function busPt(b,lx,lz){const s=Math.sin(b.yaw),c=Math.cos(b.yaw);return[b.x+s*l
 function busProbe(x,z,yaw,y0){
   const s=Math.sin(yaw),c=Math.cos(yaw),pt=(lx,lz)=>[Math.floor(x+s*lz+c*lx),Math.floor(z+c*lz-s*lx)],Y0=Math.floor(y0+.01),hs=[];
   for(const lz of [-5.8,-2.9,0,2.9,5.8]){
-    const p=pt(0,lz);if(!chunkMap.has(ckey(p[0]>>4,p[1]>>4)))return{why:'load'};
+    const p=pt(0,lz);if(zBlock(p[0]+.5,p[1]+.5))return{why:'zone'};if(!chunkMap.has(ckey(p[0]>>4,p[1]>>4)))return{why:'load'};
     const gy=busGround(p[0],p[1],Y0);if(gy===null)return{why:'sol'};
     if(!BUSCONC.has(get(p[0],gy-1,p[1])))return{why:'conc'};
     if(Math.abs(gy-Y0)>3||!(get(p[0],gy+2,p[1])===0||PASSB[get(p[0],gy+2,p[1])]))return{why:'obst'};
@@ -4985,6 +4987,7 @@ function frame(now){
   requestAnimationFrame(frame);
   let dt=(now-last)/1000;last=now;if(dt>.05)dt=.05;
   sndGate();
+  try{zoneGuard()}catch(e){}
   try{mmapTick(now)}catch(e){}
   if(mode!=='game')return;
   if(active&&!invOpen){ensureNear();update(dt)}
@@ -5280,7 +5283,7 @@ function mkPerson(o){
 function mkBubble(){
   const c=document.createElement('canvas');c.width=192;c.height=96;
   const tx=new THREE.CanvasTexture(c);
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:false}));
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:true}));
   s.scale.set(1.2,.6,1);s.renderOrder=20;s.visible=false;s.userData={c,tx,t:null};return s;
 }
 function mkEmoji(){
@@ -5604,8 +5607,10 @@ function rsLcd(cs,txt){
 }
 function rsPay(e){
   const amt=Math.round((30+Math.random()*70)*20)/20,fmt=amt.toFixed(2).replace('.',',')+' €';
-  cur.money=Math.round(((cur.money||0)+amt)*100)/100;needSave=true;rsMoneyUI();
-  say('💶 Un client a payé '+fmt+' !','#9fe3a0');
+  const zq=cur.zones&&cur.zones.length?(e.cs?zAt(e.cs.c[0]+.5,e.cs.c[2]+.5):zAt(e.x,e.z)):null;
+  if(zq&&!zMine(zq)){zAccAdd(zq,amt);say('💶 Un client a payé '+fmt+' : la recette va à '+zOwnerName(zq)+'.','#9fe3a0')}
+  else{cur.money=Math.round(((cur.money||0)+amt)*100)/100;needSave=true;rsMoneyUI();
+  say('💶 Un client a payé '+fmt+' !','#9fe3a0')}
   try{sTone(1300,1900,.12,'square',.07,0);sTone(1900,2500,.2,'square',.07,.1)}catch(er){}
   setBubble(e.bub,'+'+fmt);rsLcd(e.cs,fmt);
 }
@@ -6134,6 +6139,253 @@ function mapModal(){
     draw();setTimeout(()=>{try{inp.focus()}catch(_){}},30);
   });
 }
+/* ---------- Plan du monde : zones privées ---------- */
+const ZN={sx:undefined,sy:0,sz:0,promptT:0,deny:{},pend:{},msgT:0};
+function myId(){return MP.me?MP.me.toLowerCase():'moi'}
+function zMine(q){return q.owner===myId()||(q.owner==='moi'&&!!cur&&!cur.guest)}
+function zOk(q){return zMine(q)||(q.allow&&q.allow.indexOf(myId())>=0)}
+function zIn(p,x,z){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function zBlock(x,z){const Z=cur&&cur.zones;if(!Z||!Z.length)return null;for(const q of Z)if(!zOk(q)&&zIn(q.poly,x,z))return q;return null}
+function zOwnerName(q){if(q.pn)return q.pn;const o=q.owner==='moi'?(MP.host||cur&&cur.owner||'le propriétaire du monde'):q.owner;return o.charAt(0).toUpperCase()+o.slice(1)}
+function zSend(d){d.t='zone';if(!MP.on)return;if(MP.host)mpTo(MP.host,d);else mpAll(d)}
+function zEditDenied(x,z){const q=zBlock(x+.5,z+.5);if(!q)return false;const n=performance.now();if(n>ZN.msgT){ZN.msgT=n+1500;say('🚧 Zone privée de '+zOwnerName(q)+' : tu ne peux pas modifier ici.','#ff8a8a')}return true}
+function zoneGuard(){
+  if(mode!=='game'||!cur||!cur.zones||!cur.zones.length){ZN.sx=undefined;return}
+  if(busDrv||riding)return;
+  const q=zBlock(P.x,P.z);
+  if(!q){ZN.sx=P.x;ZN.sy=P.y;ZN.sz=P.z;return}
+  if(ZN.sx!==undefined&&!zBlock(ZN.sx,ZN.sz)){P.x=ZN.sx;P.z=ZN.sz}
+  else{let cx=0,cz=0;q.poly.forEach(p=>{cx+=p[0];cz+=p[1]});cx/=q.poly.length;cz/=q.poly.length;
+    let dx=P.x-cx,dz=P.z-cz;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+    for(let k=2;k<3000;k+=2){const x=P.x+dx*k,z=P.z+dz*k;if(!zBlock(x,z)){P.x=x;P.z=z;break}}
+    ZN.sx=P.x;ZN.sz=P.z;ZN.sy=P.y}
+  P.vx=P.vz=0;
+  zPrompt(q);
+}
+function zPrompt(q){
+  const now=performance.now();
+  if(modalOpen||now<ZN.promptT)return;
+  if(ZN.deny[q.id]&&now-ZN.deny[q.id]<10000){if(now>ZN.msgT){ZN.msgT=now+3000;say('⛔ '+zOwnerName(q)+' a refusé : tu ne peux pas entrer dans cette zone.','#ff8a8a')}return}
+  if(ZN.pend[q.id]){if(now>ZN.msgT){ZN.msgT=now+3000;say('⏳ En attente de la réponse de '+zOwnerName(q)+'…','#ffd86b')}return}
+  ZN.promptT=now+4000;modalPause();
+  showModal(m=>{
+    m.appendChild(el('div','','🚧 Zone privée'));
+    m.appendChild(el('div','','Cette zone appartient à '+zOwnerName(q)+'. Tu ne peux pas y entrer sans son accord.'));
+    const row=el('div','mrow'),no=el('button','','Annuler'),ask=el('button','','Demander au propriétaire');row.appendChild(no);row.appendChild(ask);m.appendChild(row);
+    no.addEventListener('click',()=>{ZN.promptT=performance.now()+4000;modalDone()});
+    ask.addEventListener('click',()=>{ZN.promptT=performance.now()+4000;modalDone();zAsk(q)});
+  });
+}
+function zAsk(q){
+  if(q.virt){ZN.pend[q.id]=true;say('📨 Demande envoyée à '+zOwnerName(q)+'…','#ffd86b');setTimeout(()=>{delete ZN.pend[q.id];if(Math.random()<.6){q.allow=q.allow||[];if(q.allow.indexOf(myId())<0)q.allow.push(myId());needSave=true;delete ZN.deny[q.id];ZN.promptT=0;say('✅ '+zOwnerName(q)+' t\'a autorisé(e) à entrer dans sa zone.','#8be28b')}else{ZN.deny[q.id]=performance.now();say('⛔ '+zOwnerName(q)+' a refusé ta demande.','#ff8a8a')}},2500);return}
+  const t=q.owner==='moi'?MP.host:q.owner;
+  if(!t||!MP.me){say('Le propriétaire n\'est pas connecté : impossible de lui demander.','#ff8a8a');return}
+  ZN.pend[q.id]=true;mpTo(t,{t:'zreq',z:q.id,zn:q.name||''});
+  say('📨 Demande envoyée à '+zOwnerName(q)+'…','#ffd86b');
+  setTimeout(()=>{delete ZN.pend[q.id]},90000);
+}
+function zRecv(d,from,name){
+  switch(d.t){
+    case 'zreq':{
+      const q=cur&&cur.zones&&cur.zones.find(z=>z.id===d.z);
+      say('🔔 '+name+' demande à entrer dans ta zone'+'.','#ffd86b');
+      const inGame=mode!=='menu';if(inGame)modalPause();
+      showModal(mm=>{
+        mm.appendChild(el('div','','🔔 '+name+' veut entrer dans ta zone'+(d.zn?' « '+d.zn+' »':'')+'.'));
+        mm.appendChild(el('div','',q?'Si tu acceptes, cette personne pourra y entrer et construire.':'Cette zone n\'existe pas dans le monde où tu es en ce moment.'));
+        const row=el('div','mrow'),ok=el('button','','Accepter'),no=el('button','','Refuser');row.appendChild(ok);row.appendChild(no);mm.appendChild(row);
+        const end=()=>{if(inGame)modalDone();else hideModal()};
+        no.addEventListener('click',()=>{end();mpTo(from,{t:'zans',z:d.z,ok:false})});
+        ok.addEventListener('click',()=>{end();
+          if(!q){mpTo(from,{t:'zans',z:d.z,ok:false});return}
+          q.allow=q.allow||[];if(q.allow.indexOf(from)<0)q.allow.push(from);needSave=true;zSend({op:'allow',id:q.id,who:from});
+          mpTo(from,{t:'zans',z:d.z,ok:true});say('✅ '+name+' peut maintenant entrer dans ta zone.','#8be28b')});
+      });
+      break}
+    case 'zans':{
+      delete ZN.pend[d.z];
+      if(d.ok){const q=cur&&cur.zones&&cur.zones.find(z=>z.id===d.z);if(q){q.allow=q.allow||[];if(q.allow.indexOf(myId())<0)q.allow.push(myId())}delete ZN.deny[d.z];ZN.promptT=0;say('✅ '+name+' t\'a autorisé(e) à entrer dans sa zone.','#8be28b')}
+      else{ZN.deny[d.z]=performance.now();say('⛔ '+name+' a refusé ta demande : tu ne peux pas entrer dans cette zone.','#ff8a8a')}
+      break}
+    case 'zone':{
+      if(!cur)break;cur.zones=cur.zones||[];
+      if(d.op==='add'){if(d.zn&&!cur.zones.find(z=>z.id===d.zn.id))cur.zones.push(d.zn)}
+      else if(d.op==='del'){cur.zones=cur.zones.filter(z=>z.id!==d.id)}
+      else if(d.op==='allow'){const q=cur.zones.find(z=>z.id===d.id);if(q){q.allow=q.allow||[];if(q.allow.indexOf(d.who)<0)q.allow.push(d.who)}}
+      needSave=true;if(!MP.host)mpAll(d,from);
+      break}
+  }
+}
+
+/* ---- zones à vendre, offres, comptes des propriétaires ---- */
+const ZBN=['Léa','Hugo','Camille','Lucas','Emma','Nathan','Chloé','Louis','Inès','Jules','Manon','Théo','Sarah','Tom','Alice','Paul'];
+function zArea(p){let a=0;for(let i=0,j=p.length-1;i<p.length;j=i++)a+=(p[j][0]+p[i][0])*(p[j][1]-p[i][1]);return Math.abs(a)/2}
+function zAt(x,z){const Z=cur&&cur.zones;if(!Z)return null;for(const q of Z)if(zIn(q.poly,x,z))return q;return null}
+function zFmt(v){return v.toFixed(2).replace('.',',')+' €'}
+function zAccAdd(q,amt){cur.acc=cur.acc||{};cur.acc[q.owner]=Math.round(((cur.acc[q.owner]||0)+amt)*100)/100;needSave=true}
+function zSale(q){
+  if(!cur.signs)return false;
+  for(const k in cur.signs){const d=cur.signs[k];if(!/vendre|vente/i.test(String(d.t||'')))continue;
+    const c=k.split(',').map(Number);if(zIn(q.poly,c[0]+.5,c[2]+.5))return true}
+  return false}
+function zOfferModal(q,o){
+  if(modalOpen)return;const inGame=mode==='game';if(inGame)modalPause();
+  showModal(m=>{
+    m.appendChild(el('div','','🏷️ '+o.name+' propose '+zFmt(o.price)+' pour ta zone'+(q.name?' « '+q.name+' »':'')+'.'));
+    m.appendChild(el('div','','Si tu acceptes, la zone et tout ce qu\'elle contient (restaurant, générateur…) passent à '+o.name+' : ses factures et ses recettes seront à son nom.'));
+    const row=el('div','mrow'),a=el('button','','Accepter'),r=el('button','','Refuser'),l=el('button','','Plus tard');row.appendChild(a);row.appendChild(r);row.appendChild(l);m.appendChild(row);
+    const end=()=>{if(inGame)modalDone();else hideModal()};
+    a.addEventListener('click',()=>{end();zAccept(q,o)});
+    r.addEventListener('click',()=>{end();q.offers=(q.offers||[]).filter(x=>x.id!==o.id);needSave=true});
+    l.addEventListener('click',end)})}
+function zAccept(q,o){
+  if(!zMine(q)||!(q.offers||[]).some(x=>x.id===o.id))return;
+  cur.money=Math.round(((cur.money||0)+o.price)*100)/100;rsMoneyUI();
+  q.owner='pnj:'+o.name.toLowerCase();q.pn=o.name;q.virt=true;q.sale=false;q.offers=[];q.allow=[];needSave=true;
+  zSend({op:'del',id:q.id});
+  say('✅ Zone vendue à '+o.name+' pour '+zFmt(o.price)+' !','#8be28b');
+  try{sTone(1300,1900,.12,'square',.07,0)}catch(e){}}
+setInterval(()=>{try{
+  if(mode!=='game'||!cur||!active||document.hidden||!cur.zones)return;
+  for(const q of cur.zones){
+    if(!zMine(q))continue;
+    const on=zSale(q);
+    if(on&&!q.sale){q.sale=true;q.cd=20+Math.random()*30;needSave=true;say('🏷️ Zone mise en vente : des acheteurs vont te faire des offres.','#ffd86b')}
+    if(!on&&q.sale){q.sale=false;q.offers=[];needSave=true}
+    if(!q.sale)continue;
+    q.cd=(q.cd||30)-1;
+    if(q.cd<=0){
+      q.cd=40+Math.random()*80;q.offers=q.offers||[];
+      if(q.offers.length<3){
+        const base=Math.max(50,30+zArea(q.poly)*.05),price=Math.round(base*(.7+Math.random()*.8)/5)*5;
+        const o={id:Date.now().toString(36)+Math.random().toString(36).slice(2,4),name:ZBN[Math.floor(Math.random()*ZBN.length)],price};
+        q.offers.push(o);needSave=true;
+        say('🏷️ '+o.name+' propose '+zFmt(o.price)+' pour ta zone'+(q.name?' « '+q.name+' »':'')+' !','#ffd86b');
+        try{sTone(900,1400,.15,'sine',.08,0)}catch(e){}
+        if(!modalOpen&&!busDrv)zOfferModal(q,o)}}}
+}catch(e){}},1000);
+function planModal(){
+  if(!cur||mode==='menu')return;modalPause();
+  showModal(m=>{
+    const W=Math.max(320,Math.min(980,Math.floor(innerWidth*.88))),Hh=Math.max(220,Math.min(540,Math.floor(innerHeight*.55)));
+    m.appendChild(el('div','','🗺️ Plan du monde · glisse pour déplacer · molette pour zoomer · 🏳️ = ta position'));
+    const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;cv.style.cssText='border:2px solid #888;cursor:grab;background:#234;max-width:100%';m.appendChild(cv);
+    const g=cv.getContext('2d');
+    const CELL=4,tw=Math.ceil(W/CELL),th=Math.ceil(Hh/CELL),tcv=document.createElement('canvas');tcv.width=tw;tcv.height=th;
+    const tg=tcv.getContext('2d'),timg=tg.createImageData(tw,th),hs=new Float32Array(tw*th),wt=new Uint8Array(tw*th);
+    const COL=[[40,90,190],[232,214,150],[100,170,70],[40,120,50],[225,195,110],[200,215,225],[125,125,125],[245,245,250]];
+    let cx=P.x,cz=P.z,sc=1.5,drag=null,moved=false,rq=0,tool='move',shape=[],closed=false,dirty=true,tcol=new Uint8Array(tw*th*3);
+    const terrain=()=>{
+      for(let j=0;j<th;j++)for(let i=0;i<tw;i++){
+        const x=Math.floor(cx+(i*CELL+CELL/2-W/2)*sc),z=Math.floor(cz+(j*CELL+CELL/2-Hh/2)*sc),k=j*tw+i;
+        let col=null,h=0,w=0;const ch=chunkMap.get(ckey(x>>4,z>>4));
+        if(ch){const lx=x&15,lz=z&15;let b=0,y=Math.min(H-1,ch.maxY);for(;y>=0;y--){b=ch.d[(y*CS+lz)*CS+lx];if(b)break}if(b){col=mmColor(b);h=y;w=b===WATER?1:0}}
+        if(!col){const c=colInfo(x,z);col=COL[c.bio];h=c.h;w=c.bio===0?1:0}
+        hs[k]=h;wt[k]=w;tcol[k*3]=col[0];tcol[k*3+1]=col[1];tcol[k*3+2]=col[2];
+      }
+      const d=timg.data;
+      for(let j=0;j<th;j++)for(let i=0;i<tw;i++){
+        const k=j*tw+i;let s=1;
+        if(wt[k])s=.95;else{const hl=i>0&&!wt[k-1]?hs[k-1]:hs[k],hu=j>0&&!wt[k-tw]?hs[k-tw]:hs[k];s=Math.max(.65,Math.min(1.35,1+((hs[k]-hl)+(hs[k]-hu))*.07))}
+        const o=k*4;d[o]=Math.min(255,tcol[k*3]*s);d[o+1]=Math.min(255,tcol[k*3+1]*s);d[o+2]=Math.min(255,tcol[k*3+2]*s);d[o+3]=255}
+      tg.putImageData(timg,0,0);dirty=false};
+    const sp=(x,z)=>[W/2+(x-cx)/sc,Hh/2+(z-cz)/sc];
+    const wp=(px,py)=>[cx+(px-W/2)*sc,cz+(py-Hh/2)*sc];
+    const path=(poly,close)=>{g.beginPath();poly.forEach((p,i)=>{const q=sp(p[0],p[1]);if(i)g.lineTo(q[0],q[1]);else g.moveTo(q[0],q[1])});if(close)g.closePath()};
+    const info=el('div','','');info.style.cssText='font-size:14px;color:#cfe3ff;min-height:18px';
+    const draw=()=>{
+      if(dirty)terrain();
+      g.imageSmoothingEnabled=false;g.drawImage(tcv,0,0,W,Hh);
+      (cur.zones||[]).forEach(q=>{
+        const mine=zMine(q),ok=zOk(q);
+        g.fillStyle=mine?'rgba(70,220,110,.32)':(ok?'rgba(80,160,255,.30)':'rgba(235,70,70,.34)');g.strokeStyle=mine?'#3fe07a':(ok?'#5aa8ff':'#ff5a5a');g.lineWidth=2;
+        path(q.poly,true);g.fill();g.stroke();
+        let ax=0,az=0;q.poly.forEach(p=>{ax+=p[0];az+=p[1]});const c=sp(ax/q.poly.length,az/q.poly.length);
+        g.fillStyle='#fff';g.font='bold 12px sans-serif';g.textAlign='center';g.textBaseline='middle';g.strokeStyle='rgba(0,0,0,.7)';g.lineWidth=3;
+        const tx=(mine?(q.name||'Zone'):'Zone privée')+' · '+zOwnerName(q)+(q.sale?' · 🏷️ À vendre':'');g.strokeText(tx,c[0],c[1]);g.fillText(tx,c[0],c[1])});
+      g.font=(sc<2.5?16:12)+'px "Apple Color Emoji","Segoe UI Emoji",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
+      let na=0;for(const mm of mobs){if(!mm||!mm.sp)continue;const q=sp(mm.x,mm.z);if(q[0]<-12||q[0]>W+12||q[1]<-12||q[1]>Hh+12)continue;na++;g.fillText(mm.sp.e||'•',q[0],q[1])}
+      MP.avs.forEach((a,n)=>{const q=sp(a.x,a.z);g.fillStyle='#4aa8ff';g.beginPath();g.arc(q[0],q[1],5,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();g.font='bold 12px sans-serif';g.fillStyle='#fff';g.strokeStyle='rgba(0,0,0,.7)';g.lineWidth=3;g.strokeText(n,q[0],q[1]-12);g.fillText(n,q[0],q[1]-12)});
+      if(shape.length){
+        g.strokeStyle='#ffe34a';g.lineWidth=3;g.setLineDash([8,5]);path(shape,closed);if(closed){g.fillStyle='rgba(255,227,74,.28)';g.fill()}g.stroke();g.setLineDash([]);
+        shape.forEach(p=>{const q=sp(p[0],p[1]);g.fillStyle='#ffe34a';g.fillRect(q[0]-4,q[1]-4,8,8);g.strokeStyle='#000';g.lineWidth=1;g.strokeRect(q[0]-4,q[1]-4,8,8)})}
+      /* drapeau blanc = ma position */
+      {const q=sp(P.x,P.z);g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(q[0],q[1],6,3,0,0,7);g.fill();
+       g.strokeStyle='#3a2a1a';g.lineWidth=3;g.beginPath();g.moveTo(q[0],q[1]);g.lineTo(q[0],q[1]-30);g.stroke();
+       g.fillStyle='#fff';g.strokeStyle='#222';g.lineWidth=1.5;g.beginPath();g.moveTo(q[0],q[1]-30);g.lineTo(q[0]+20,q[1]-24);g.lineTo(q[0],q[1]-16);g.closePath();g.fill();g.stroke();
+       g.font='bold 12px sans-serif';g.textAlign='center';g.fillStyle='#fff';g.strokeStyle='rgba(0,0,0,.75)';g.lineWidth=3;g.strokeText('Moi',q[0]+8,q[1]+12);g.fillText('Moi',q[0]+8,q[1]+12)}
+      g.fillStyle='rgba(0,0,0,.5)';g.fillRect(4,Hh-22,230,18);g.fillStyle='#fff';g.font='12px sans-serif';g.textAlign='left';g.textBaseline='alphabetic';g.fillText('1 pixel = '+sc.toFixed(1)+' blocs · '+na+' animaux affichés',8,Hh-9);
+    };
+    const redraw=(t)=>{if(t)dirty=true;if(rq)return;rq=requestAnimationFrame(()=>{rq=0;draw()})};
+    m.appendChild(info);
+    const setInfo=()=>{info.textContent=tool==='shape'?(closed?'Forme terminée : choisis une option ci-dessous.':'Outil Forme : clique sur le plan pour poser les points ('+shape.length+'), puis « Terminer la forme » (ou reclique le premier point).'):'Outil Déplacer : glisse le plan. Clique « ▱ Forme » pour délimiter une zone.'};
+    const row=el('div','mrow');row.style.flexWrap='wrap';
+    const bMove=el('button','','✋ Déplacer'),bShape=el('button','','▱ Forme'),bFin=el('button','','Terminer la forme'),bUndo=el('button','','↶ Point'),bClr=el('button','','Effacer'),bZi=el('button','','Zoom +'),bZo=el('button','','Zoom −'),bX=el('button','','Fermer');
+    [bMove,bShape,bFin,bUndo,bClr,bZi,bZo,bX].forEach(b=>{b.style.padding='9px 12px';row.appendChild(b)});m.appendChild(row);
+    /* options de la forme */
+    const opt=el('div','');opt.style.cssText='display:none;flex-direction:column;gap:8px;border-top:1px solid #6a7a96;padding-top:10px';m.appendChild(opt);
+    const ot=el('div','','Que faire de cette zone ?');opt.appendChild(ot);
+    const mk=(v,t,chk)=>{const l=document.createElement('label');const r=document.createElement('input');r.type='radio';r.name='zopt';r.value=v;r.checked=!!chk;l.appendChild(r);l.appendChild(document.createTextNode(t));opt.appendChild(l);return r};
+    const o1=mk('mine','M\'appartient',true),o2=mk('free','Libérer mes zones dans cette forme',false);
+    const st2=el('div','');st2.style.cssText='display:none;flex-direction:column;gap:8px;border-top:1px solid #6a7a96;padding-top:10px';m.appendChild(st2);
+    st2.appendChild(el('div','','Qu\'est-ce que c\'est ? (par exemple : un restaurant, ma maison)'));
+    let pnDef=cur.owner||'';try{pnDef=pnDef||localStorage.getItem('cubix_pn')||''}catch(_){}
+    st2.appendChild(el('div','','Ton prénom (obligatoire) :'));
+    const pn=document.createElement('input');pn.type='text';pn.maxLength=20;pn.placeholder='Ton prénom';pn.value=pnDef;pn.style.cssText='width:100%;box-sizing:border-box';pn.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close()}});pn.addEventListener('keyup',e=>e.stopPropagation());st2.appendChild(pn);
+    const nm=document.createElement('input');nm.type='text';nm.maxLength=30;nm.placeholder='Écris ici…';nm.style.cssText='width:100%;box-sizing:border-box';nm.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close()}});nm.addEventListener('keyup',e=>e.stopPropagation());st2.appendChild(nm);
+    const r2=el('div','mrow'),bCre=el('button','','Créer'),bIgn=el('button','','Ignorer'),bBack=el('button','','Retour');r2.appendChild(bCre);r2.appendChild(bIgn);r2.appendChild(bBack);st2.appendChild(r2);
+    const upd=()=>{const hp=pn.value.trim().length>0,hn=nm.value.trim().length>0;bCre.disabled=!(hp&&hn);bCre.style.opacity=(hp&&hn)?1:.45;bIgn.disabled=!hp;bIgn.style.opacity=hp?1:.45};
+    nm.addEventListener('input',upd);pn.addEventListener('input',upd);upd();
+    const orow=el('div','mrow'),ok=el('button','','Suivant'),cn=el('button','','Annuler');orow.appendChild(ok);orow.appendChild(cn);opt.appendChild(orow);
+    const lst=el('div','');lst.style.cssText='display:flex;flex-direction:column;gap:6px;font-size:14px';m.appendChild(lst);
+    const refList=()=>{lst.innerHTML='';const L=(cur.zones||[]).filter(zMine);
+      const ac=Object.keys(cur.acc||{}).filter(k=>Math.abs(cur.acc[k])>=.01);
+      if(ac.length){lst.appendChild(el('div','','Comptes des autres propriétaires : '+ac.map(k=>(k.replace('pnj:','').replace(/^./,c=>c.toUpperCase()))+' '+zFmt(cur.acc[k])).join(' · ')))}
+      if(!L.length)return;lst.appendChild(el('div','','Mes zones :'));
+      L.forEach(q=>{const r=el('div','');r.style.cssText='display:flex;gap:8px;align-items:center';r.appendChild(el('span','',(q.name||'Zone')+' · '+zOwnerName(q)+(q.sale?' · 🏷️ à vendre':'')+(q.allow&&q.allow.length?' · autorisés : '+q.allow.join(', '):'')));
+        const b=el('button','','Supprimer');b.style.padding='4px 10px';b.addEventListener('click',()=>{cur.zones=cur.zones.filter(z=>z.id!==q.id);needSave=true;zSend({op:'del',id:q.id});refList();redraw()});r.appendChild(b);lst.appendChild(r);
+        (q.offers||[]).forEach(o=>{const rr=el('div','');rr.style.cssText='display:flex;gap:8px;align-items:center;margin-left:16px';rr.appendChild(el('span','','🏷️ '+o.name+' : '+zFmt(o.price)));const a=el('button','','Accepter'),n=el('button','','Refuser');a.style.padding=n.style.padding='4px 10px';a.addEventListener('click',()=>{zAccept(q,o);refList();redraw()});n.addEventListener('click',()=>{q.offers=q.offers.filter(x=>x.id!==o.id);needSave=true;refList()});rr.appendChild(a);rr.appendChild(n);lst.appendChild(rr)})})};
+    const showOpt=on=>{opt.style.display=on?'flex':'none';if(!on)st2.style.display='none'};
+    const setTool=t=>{tool=t;bMove.style.outline=t==='move'?'2px solid #ffe34a':'';bShape.style.outline=t==='shape'?'2px solid #ffe34a':'';cv.style.cursor=t==='shape'?'crosshair':'grab';setInfo()};
+    const clear=()=>{shape=[];closed=false;showOpt(false);setInfo();redraw()};
+    const finish=()=>{if(shape.length<3){say('Pose au moins 3 points.','#ff8a8a');return}closed=true;showOpt(true);setInfo();redraw();setTimeout(()=>{try{nm.focus()}catch(_){}},30)};
+    bMove.addEventListener('click',()=>setTool('move'));bShape.addEventListener('click',()=>{setTool('shape');if(closed)clear()});
+    bFin.addEventListener('click',()=>{setTool('shape');finish()});bUndo.addEventListener('click',()=>{if(closed){closed=false;showOpt(false)}else shape.pop();setInfo();redraw()});
+    bClr.addEventListener('click',clear);
+    bZi.addEventListener('click',()=>{sc=Math.max(.4,sc*.7);redraw(1)});bZo.addEventListener('click',()=>{sc=Math.min(60,sc*1.4);redraw(1)});
+    const close=()=>{window.removeEventListener('mousemove',mm);window.removeEventListener('mouseup',mu);modalDone()};
+    bX.addEventListener('click',close);cn.addEventListener('click',clear);
+    ok.addEventListener('click',()=>{
+      if(!closed||shape.length<3)return;
+      if(o2.checked){let n=0;cur.zones=(cur.zones||[]).filter(q=>{if(!zMine(q))return true;let ax=0,az=0;q.poly.forEach(p=>{ax+=p[0];az+=p[1]});if(zIn(shape,ax/q.poly.length,az/q.poly.length)){n++;zSend({op:'del',id:q.id});return false}return true});
+        needSave=true;say(n?('🏳️ '+n+' zone'+(n>1?'s libérées':' libérée')+'.'):'Aucune de tes zones dans cette forme.','#8be28b');clear();refList();return}
+      if(!o1.checked)return;
+      st2.style.display='flex';opt.style.display='none';nm.value='';upd();setTimeout(()=>{try{(pn.value.trim()?nm:pn).focus()}catch(_){}},30)});
+    bBack.addEventListener('click',()=>{st2.style.display='none';opt.style.display='flex'});
+    bCre.addEventListener('click',()=>{if(nm.value.trim()&&pn.value.trim())mkZone(nm.value.trim())});
+    bIgn.addEventListener('click',()=>{if(pn.value.trim())mkZone('')});
+    const mkZone=(label)=>{
+      const pnv=pn.value.trim().slice(0,20);if(!pnv){say('Écris ton prénom.','#ff8a8a');return}
+      let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;shape.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1])});
+      const stp=Math.max(2,Math.ceil(Math.max(x1-x0,z1-z0)/60));let clash=null;
+      for(let x=x0;x<=x1&&!clash;x+=stp)for(let z=z0;z<=z1&&!clash;z+=stp){if(!zIn(shape,x,z))continue;const q=(cur.zones||[]).find(q=>!zMine(q)&&zIn(q.poly,x,z));if(q)clash=q}
+      if(!clash)for(const q of (cur.zones||[]))if(!zMine(q)&&q.poly.some(p=>zIn(shape,p[0],p[1])))clash=q;
+      if(clash){say('🚧 Cette forme touche la zone de '+zOwnerName(clash)+' : choisis un autre endroit.','#ff8a8a');return}
+      const zn={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:label.slice(0,30),pn:pnv,poly:shape.map(p=>[p[0],p[1]]),owner:MP.me?myId():'moi',allow:[]};
+      cur.zones=cur.zones||[];cur.zones.push(zn);if(!cur.owner)cur.owner=pnv;try{localStorage.setItem('cubix_pn',pnv)}catch(_){}needSave=true;zSend({op:'add',zn});
+      say('🏳️ Zone créée : ce terrain t\'appartient. Les autres joueurs devront te demander l\'autorisation.','#8be28b');nm.value='';clear();refList()};
+    cv.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY,cx,cz};moved=false;if(tool==='move')cv.style.cursor='grabbing'});
+    window.addEventListener('mousemove',mm);window.addEventListener('mouseup',mu);
+    function mm(e){if(!drag)return;const r=cv.width/cv.getBoundingClientRect().width,dx=(e.clientX-drag.x)*r,dy=(e.clientY-drag.y)*r;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;if(moved){cx=drag.cx-dx*sc;cz=drag.cz-dy*sc;redraw(1)}}
+    function mu(e){if(!drag)return;cv.style.cursor=tool==='shape'?'crosshair':'grab';
+      if(!moved&&tool==='shape'&&!closed){const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)*cv.width/r.width,py=(e.clientY-r.top)*cv.height/r.height;
+        if(shape.length>=3){const f=sp(shape[0][0],shape[0][1]);if(Math.hypot(f[0]-px,f[1]-py)<10){drag=null;finish();return}}
+        const w=wp(px,py);if(shape.length<60)shape.push([Math.round(w[0]),Math.round(w[1])]);setInfo();redraw()}
+      drag=null}
+    cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)*cv.width/r.width,py=(e.clientY-r.top)*cv.height/r.height,w=wp(px,py);sc=Math.max(.4,Math.min(60,sc*(e.deltaY<0?.8:1.25)));cx=w[0]-(px-W/2)*sc;cz=w[1]-(py-Hh/2)*sc;redraw(1)},{passive:false});
+    setTool('move');refList();draw();
+  });
+}
 /* ---------- Connexion Marius Apps / multijoueur ---------- */
 const MP={ws:null,me:null,ice:[],peers:new Set(),host:null,guest:false,on:false,avs:new Map(),pcs:new Map(),mic:null,muted:false,snap:null,applying:false,tPos:0,wasOn:false};
 let mpBtn=null,mpHud=null;
@@ -6305,6 +6557,7 @@ function mpRecv(m){
       break}
     case 'bye':mpPeerLeft(from);if(MP.host===from){say(name+' a quitté la partie.','#ffd86b');if(mode!=='menu')toMenu()}break;
     case 'rtc':mpRtc(from,d);break;
+    case 'zreq':case 'zans':case 'zone':zRecv(d,from,name);break;
   }
 }
 function mpPeerLeft(n){
@@ -7845,7 +8098,7 @@ cmdIn.addEventListener('keyup',e=>e.stopPropagation());
    ['Villages et villageois',[['Position des villages','/position_villages'],['Supprimer tous les villages','/supprimer_village tous'],['Supprimer les villageois','/supprimer_villageois'],['Aller au village',{c:'/tp_village',ph:'n°',d:'1'}]]],
    ['Animaux',[['Liste des animaux','/animaux'],['Supprimer les animaux','/supprimer_animaux'],['Ajouter un animal',{c:'/animal',ph:'nom [n]',d:'vache 3',w:130}]]],
    ['Moi et mes pouvoirs',[['Choisir un métier','/metier'],['Pouvoirs','/pouvoir'],['Voler / marcher','/vol'],['Ma position','/position'],['Aller à…',{c:'/tp',ph:'x z',d:'0 0'}]]],
-   ['Monde et affichage',[['Carte pour se téléporter','/carte_tp'],['Mini-carte on/off','/carte'],['Côte la plus proche','/cote'],['Graine du monde','/graine'],['Jour','/heure jour'],['Nuit','/heure nuit'],['Vagues',{c:'/vagues',ph:'1-4',d:'2'}],['Distance d’affichage',{c:'/rendu',ph:'n',d:'6'}]]],
+   ['Monde et affichage',[['Plan du monde (zones)','/plan'],['Carte pour se téléporter','/carte_tp'],['Mini-carte on/off','/carte'],['Côte la plus proche','/cote'],['Graine du monde','/graine'],['Jour','/heure jour'],['Nuit','/heure nuit'],['Vagues',{c:'/vagues',ph:'1-4',d:'2'}],['Distance d’affichage',{c:'/rendu',ph:'n',d:'6'}]]],
    ['Jouer à plusieurs',[['Ajouter une personne','/ajouter'],['Micro on/off','/micro']]],
    ['Aide',[['Afficher l’aide','/aide']]]
   ];
@@ -8219,6 +8472,7 @@ function runCommand0(line){
     case 'pouvoir':case 'pouvoirs':{const k=(args[0]||'').toLowerCase();if(PWRS[k])setPower(k);else if(k==='aucun'||k==='non')setPower(null);else powerModal();break}
     case 'mur_escalade':case 'mur':wallModal();break;
     case 'carte_tp':case 'tpcarte':mapModal();break;
+    case 'plan':case 'zones':planModal();break;
     case 'position':case 'pos':say('Position : '+P.x.toFixed(1)+' '+P.y.toFixed(1)+' '+P.z.toFixed(1)+' — '+BIOMES[colInfo(Math.floor(P.x),Math.floor(P.z)).bio]);break;
     case 'graine':case 'seed':say('Graine du monde : '+seed);break;
     case 'vol':case 'fly':if(!creative)say('Le vol demande le mode créatif.');else{P.fly=!P.fly;P.vy=0;say(P.fly?'Mode vol activé.':'Mode vol désactivé.')}break;
