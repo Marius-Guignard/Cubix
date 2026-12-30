@@ -1287,7 +1287,7 @@ let SAPB=0,SAPM=0,SAPT=0,SAPH=4;
   try{const q=parseInt(localStorage.getItem('cubix_saph'));if(q>=2&&q<=16)SAPH=q}catch(e){} }
 /* ---- restaurant : tables, chaises, caisse ---- */
 var RS_READY=false;
-let RTAB=0,RCH=0,CASH=0,RCOUNT=0,ADOOR=0,ADOORT=0,ADET=0,DPANEL=0,GEN=0,MBOX=0,BUSID=0,BUSSTOP=0;const DPSET=new Set(),DPK={};const ADETSET=new Set();const RCHSET=new Set(),CASHSET=new Set();const isCash=b=>CASHSET.has(b);
+let RTAB=0,RCH=0,CASH=0,RCOUNT=0,ADOOR=0,ADOORT=0,ADET=0,DPANEL=0,GEN=0,RELEC=0,MBOX=0,BUSID=0,BUSSTOP=0;const DPSET=new Set(),DPK={};const ADETSET=new Set();const RCHSET=new Set(),CASHSET=new Set();const isCash=b=>CASHSET.has(b);
 INV['Restaurant']=[];
 {
   const clothT=newTile((x,y)=>{const q=((x>>2)+(y>>2))&1;return q?[196,40,44,255]:[250,248,244,255]});
@@ -1430,7 +1430,14 @@ const CASHIERID=1302;CHARBYID[CASHIERID]={id:CASHIERID,n:'Caissier',e:'💁',k:-
       const bolt=[[9,3],[8,3],[7,4],[7,5],[6,6],[6,7],[7,7],[8,7],[8,8],[7,9],[7,10],[6,11],[6,12],[9,4],[8,5],[9,5],[10,5],[8,6],[9,6],[9,7],[9,8],[8,9],[8,10],[7,12]];
       for(const q of bolt)if(q[0]===x&&q[1]===y)return[255,220,40,255];return[58,62,70,255]});
     GEN=reg('Électricité','Générateur sans fil',gi,gy,gb,true);
-    MODELS[GEN]=[[2,0,2,14,10,14,gb],[3,10,3,13,12,13,gy],[7,12,7,9,16,9,gs],[6,15,6,10,16,10,gy]];PASSB[GEN]=0}
+    MODELS[GEN]=[[2,0,2,14,10,14,gb],[3,10,3,13,12,13,gy],[7,12,7,9,16,9,gs],[6,15,6,10,16,10,gy]];PASSB[GEN]=0
+    const eb=solidT([36,70,130]),es=solidT([190,195,205]);
+    const ei=sprite((x,y)=>{const e=Math.min(x,y,15-x,15-y);if(e<1)return[30,32,36,255];if(e<2)return[90,96,106,255];
+      if(y>=10&&y<=11)return[190,195,205,255];if(y===12||y===13)return(x%4<2)?[110,78,45,255]:[70,50,30,255];
+      const bolt=[[8,2],[7,3],[6,4],[7,4],[7,5],[8,5],[9,5],[8,6],[7,7],[8,7],[7,8],[6,9],[8,8]];
+      for(const q of bolt)if(q[0]===x&&q[1]===y)return[255,220,40,255];return[36,70,130,255]});
+    RELEC=reg('Électricité','Électrificateur de rails',ei,gy,eb,true);
+    MODELS[RELEC]=[[2,0,2,14,9,14,eb],[3,9,3,13,10,13,gy],[0,10,5,16,11,7,es],[0,10,9,16,11,11,es],[1,10,5,3,11,11,es],[13,10,5,15,11,11,es]];PASSB[RELEC]=0}
   {const mb=solidT([40,90,170]),mw=solidT([110,78,45]),mr=solidT([200,40,40]);
     const mi=sprite((x,y)=>{const e=Math.min(x,y,15-x,15-y);if(e<1)return[30,32,36,255];
       if(y>=3&&y<=8&&x>=2&&x<=13){if(y===3||y===8||x===2||x===13)return[20,50,110,255];if(y>=5&&y<=6&&x>=6&&x<=9)return[20,20,24,255];return[40,90,170,255]}
@@ -2760,7 +2767,8 @@ function posTrain(t,dt){
   if(RAILB[get(t.cx+t.dx,t.cy+1,t.cz+t.dz)]===1&&RAILB[get(t.cx+t.dx,t.cy,t.cz+t.dz)]!==1){h=t.cy+t.f;pt=-Math.PI/4}
   else if(RAILB[get(t.cx-t.dx,t.cy+1,t.cz-t.dz)]===1&&RAILB[get(t.cx+t.dx,t.cy+1,t.cz+t.dz)]!==1){h=t.cy+1-t.f;pt=Math.PI/4}
   t.pt=(t.pt||0)+(pt-(t.pt||0))*(dt>0?Math.min(1,dt*9):1);t.g.rotation.order='YXZ';t.g.rotation.x=t.pt;
-  t.g.position.set(t.px,h+.19,t.pz);
+  if(t.gh===undefined||Math.abs(h-t.gh)>1.6)t.gh=h;else t.gh+=(h-t.gh)*(dt>0?Math.min(1,dt*14):1);
+  t.g.position.set(t.px,t.gh+.19,t.pz);
   const tg=Math.atan2(t.dx,t.dz);let df=tg-t.yaw;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;
   t.yaw+=dt>0?df*Math.min(1,dt*9):df;t.g.rotation.y=t.yaw;
 }
@@ -2816,6 +2824,7 @@ function ensureTrainChunks(t){
   t.keep=keep;
 }
 function updateTrains(dt){
+  RPC+=dt;
   for(const t of trains.slice()){
     t.ct=(t.ct||0)-dt;if(t.ct<=0){t.ct=.25;ensureTrainChunks(t)}
     if(!chunkMap.has(ckey(t.cx>>4,t.cz>>4))){continue}
@@ -2831,9 +2840,21 @@ function updateTrains(dt){
       if(!chunkMap.has(ckey((t.cx+t.dx)>>4,(t.cz+t.dz)>>4))||!chooseDir(t)){t.v=0;posTrain(t,dt);continue}
     }
     if(dt>0){
-      const lim=aheadLimit(t);
-      t.v=Math.min(t.v+TACC*dt,t.zone||VMAX,lim);
-      if(t.v<2.5)t.v=2.5;
+      const pw=railPowSet().has(t.cx+','+t.cy+','+t.cz);
+      if(pw){
+        const lim=aheadLimit(t);
+        t.v=Math.min(t.v+TACC*dt,t.zone||VMAX,lim);
+        if(t.v<2.5)t.v=2.5;
+        if(t.pw===false&&riding===t)say('⚡ Le courant est revenu.','#8be28b');
+        t.pw=true}
+      else{
+        if(t.pw!==false&&t.v>0&&riding===t)say('⚡ Plus de courant : le métro ralentit.','#ff8a8a');
+        t.pw=false;
+        t.v=Math.max(0,t.v-t.v*dt*(2/3.6));
+        if(t.v<.05)t.v=0;
+        if(t.v===0&&RAILB[get(t.cx+t.dx,t.cy+1,t.cz+t.dz)]===1&&RAILB[get(t.cx+t.dx,t.cy,t.cz+t.dz)]!==1){
+          if(t.f>0){const ny=railNext(t.cx,t.cy,t.cz,t.dx,t.dz);t.cx+=t.dx;t.cz+=t.dz;if(ny!==null)t.cy=ny;t.f=1-t.f}
+          t.dx=-t.dx;t.dz=-t.dz;t.v=1.2;t.yaw=Math.atan2(t.dx,t.dz)}}
       let dist=t.v*dt;
       while(dist>0){
         const rem=1-t.f;
@@ -3959,11 +3980,32 @@ function devKind(b){
   const n=NAMES[b]||'';
   if(ELP[b]!==undefined||ELPR[b]!==undefined)k={t:'lamp',n:'💡 '+n.replace(/ \(allumée?\)$/,'').replace(/ \(éteint\)$/,'')};
   else if(b===GEN)k=null;
+  else if(b===RELEC)k={t:'app',n:'🚇 Électrificateur de rails'};
   else{const m=DEVRE.exec(n);k=m?{t:'app',n:'🔌 '+m[1]}:null}
   DEVK.set(b,k);return k}
 const genKey=(x,y,z)=>x+','+y+','+z;
 const genMine=(x,y,z)=>(cur.myDev&&cur.myDev[genKey(x,y,z)])||!((cur.villages||[]).some(v=>Math.hypot(v.x-x,v.z-z)<=45));
 function genCovers(g,x,y,z){return Math.hypot(x-g.x,y-g.y,z-g.z)<=g.r&&(g.mode!=='lamps'||genMine(x,y,z))}
+let RPT=-9,RPC=0,RPS=new Set();
+function genRate(g){return(cur&&cur.rels&&cur.rels.some(r=>get(r.x,r.y,r.z)===RELEC&&genCovers(g,r.x,r.y,r.z)))?1:GENCOST}
+function railPowSet(){
+  if(RPC-RPT<.5)return RPS;RPT=RPC;
+  const S=new Set(),L=cur&&cur.rels;
+  if(L&&L.length){
+    const q=[],D=[[1,0],[-1,0],[0,1],[0,-1]];
+    for(const r of L){
+      if(get(r.x,r.y,r.z)!==RELEC||genCtl(r.x,r.y,r.z)!==true)continue;
+      for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
+        const a=r.x+d[0],b=r.y+d[1],c=r.z+d[2];
+        if(chunkMap.has(ckey(a>>4,c>>4))&&RAILB[get(a,b,c)]===1){const k=a+','+b+','+c;if(!S.has(k)){S.add(k);q.push([a,b,c])}}}}
+    while(q.length&&S.size<40000){
+      const c=q.pop();
+      for(const d of D)for(const dy of [0,1,-1]){
+        const a=c[0]+d[0],b=c[1]+dy,e=c[2]+d[1];
+        if(!chunkMap.has(ckey(a>>4,e>>4)))continue;
+        if(RAILB[get(a,b,e)]!==1)continue;
+        const k=a+','+b+','+e;if(S.has(k))continue;S.add(k);q.push([a,b,e])}}}
+  RPS=S;return S}
 function genCtl(x,y,z){
   const L=cur&&cur.gens;if(!L||!L.length)return null;
   let c=null;for(const g of L){if(genCovers(g,x,y,z)){if(g.on)return true;c=false}}return c}
@@ -4003,6 +4045,8 @@ function genHook(x,y,z,b,old){
   if(byPlayer&&b===0&&old!==0)setTimeout(()=>{try{floatCheck(x,y,z)}catch(e){}},0);
   if(b===BUSSTOP&&old!==BUSSTOP&&byPlayer)busStopAdd(x,y,z);
   if(old===BUSSTOP&&b!==BUSSTOP)busStopDel(x,y,z);
+  if(b===RELEC&&old!==RELEC&&cur){const L=cur.rels||(cur.rels=[]);if(!L.some(r=>r.x===x&&r.y===y&&r.z===z))L.push({x,y,z});needSave=true;RPT=-9}
+  if(old===RELEC&&b!==RELEC&&cur&&cur.rels){cur.rels=cur.rels.filter(r=>!(r.x===x&&r.y===y&&r.z===z));needSave=true;RPT=-9}
   if(b===MBOX&&old!==MBOX&&byPlayer){
     setTimeout(()=>askName('📮 Boîte aux lettres : entre ton prénom',cur.owner||'',n=>{cur.owner=n;cur.mbox={x,y,z,name:n,unread:false,t:0};needSave=true;say('📮 Boîte aux lettres au nom de '+n+'. Le facteur passe toutes les 10 minutes.','#8be28b')},()=>{setBlock(x,y,z,0)}),60);return}
   if(old===MBOX&&b!==MBOX&&cur&&cur.mbox&&cur.mbox.x===x&&cur.mbox.y===y&&cur.mbox.z===z){cur.mbox=null;needSave=true;mbSync()}
@@ -4051,8 +4095,8 @@ setInterval(()=>{try{
   const nw=performance.now(),dtg=Math.min(3,(nw-_gcT)/1000);_gcT=nw;
   if(mode!=='game'||!cur||!active||document.hidden||!cur.gens)return;
   let on=cur.gens.filter(g=>g.on);if(!on.length)return;
-  if(cur.zones&&cur.zones.length){const mine=[];for(const g of on){const q=zAt(g.x+.5,g.z+.5);if(q&&!zMine(q)){zAccAdd(q,-GENCOST/60*dtg)}else mine.push(g)}on=mine;if(!on.length)return}
-  const per=on.length*GENCOST/60*dtg;
+  if(cur.zones&&cur.zones.length){const mine=[];for(const g of on){const q=zAt(g.x+.5,g.z+.5);if(q&&!zMine(q)){zAccAdd(q,-genRate(g)/60*dtg)}else mine.push(g)}on=mine;if(!on.length)return}
+  const per=on.reduce((a,g)=>a+genRate(g),0)/60*dtg;
   if(cur.mbox&&get(cur.mbox.x,cur.mbox.y,cur.mbox.z)===MBOX){cur.genDebt=(cur.genDebt||0)+per;needSave=true;return}
   if((cur.money||0)<per){on.forEach(g=>{g.on=false;genApply(g)});say('⚡ Plus assez d\'argent : générateur'+(on.length>1?'s éteints.':' éteint.'),'#ff8a8a');rsMoneyUI();return}
   cur.genAcc=(cur.genAcc||0)+per;
@@ -4509,7 +4553,7 @@ function genModal(g,fresh){
       box.appendChild(el('div','','💶 '+String(GENCOST).replace('.',',')+' € par minute (5 € pour 10 min) tant qu\'il est allumé · solde : '+((cur.money||0).toFixed(2).replace('.',','))+' €'+((cur.genDebt||0)>=.01?' · facture à venir : '+cur.genDebt.toFixed(2).replace('.',',')+' €':'')));
       const cfg=el('div','');cfg.style.cssText='margin:8px 0';
       const lab=el('div','','Rayon alimenté : '+g.r+' blocs');
-      const sl=document.createElement('input');sl.type='range';sl.min=3;sl.max=100;sl.value=g.r;sl.style.width='100%';
+      const sl=document.createElement('input');sl.type='range';sl.min=3;sl.max=400;sl.value=g.r;sl.style.width='100%';
       sl.addEventListener('input',()=>{g.r=+sl.value;lab.textContent='Rayon alimenté : '+g.r+' blocs'});
       sl.addEventListener('change',()=>{genApply(g);draw()});
       cfg.appendChild(lab);cfg.appendChild(sl);box.appendChild(cfg);
