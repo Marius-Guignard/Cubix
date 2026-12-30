@@ -4082,6 +4082,7 @@ function floatCheck(x,y,z){
   needSave=true;
 }
 function genHook(x,y,z,b,old){
+  if(RAILB[old]===1&&RAILB[b]!==1&&cur&&cur.metroLimits){const lk=x+','+y+','+z;if(cur.metroLimits[lk]){delete cur.metroLimits[lk];try{removeLimMesh(lk)}catch(e){}needSave=true}}
   if(RAILB[old]===1&&RAILB[b]!==1&&cur&&cur.metroStops){const sk=x+','+y+','+z;if(cur.metroStops[sk]){delete cur.metroStops[sk];try{removeStopMesh(sk)}catch(e){}needSave=true}}
   if(byPlayer&&b===0&&old!==0)setTimeout(()=>{try{floatCheck(x,y,z)}catch(e){}},0);
   if(b===BUSSTOP&&old!==BUSSTOP&&byPlayer)busStopAdd(x,y,z);
