@@ -3954,7 +3954,35 @@ function genFix(x,y,z){
   const gc=genCtl(x,y,z);if(gc===null)return;
   const base=ELPR[b]!==undefined?ELPR[b]:b,want=gc?ELP[base]:base;
   if(b!==want)setBlock(x,y,z,want,true)}
+/* blocs en l'air : tout ce qui n'est plus relié au sol tombe (disparaît) */
+function floatCheck(x,y,z){
+  const sol=(a,b,c)=>{const id=get(a,b,c);return id!==0&&!PASSB[id]&&!ISW[id]&&!LV[id]};
+  const D=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],seen=new Set(),LIM=1500;let del=[];
+  for(const d of D){
+    const sx=x+d[0],sy=y+d[1],sz=z+d[2];
+    if(sy<0||sy>=H||!sol(sx,sy,sz)||seen.has(sx+','+sy+','+sz))continue;
+    const comp=[],q=[[sx,sy,sz]],loc=new Set([sx+','+sy+','+sz]);let ground=false;
+    while(q.length){
+      const c=q.pop();comp.push(c);
+      if(c[1]<=0||comp.length>LIM){ground=true;break}
+      for(const e of D){
+        const a=c[0]+e[0],b=c[1]+e[1],cc=c[2]+e[2];
+        if(b<0){ground=true;break}
+        if(b>=H)continue;
+        if(!chunkMap.has(ckey(a>>4,cc>>4))){ground=true;break}
+        const k=a+','+b+','+cc;
+        if(loc.has(k)||seen.has(k))continue;
+        if(sol(a,b,cc)){loc.add(k);q.push([a,b,cc])}
+      }
+      if(ground)break}
+    loc.forEach(k=>seen.add(k));
+    if(!ground)del=del.concat(comp)}
+  if(!del.length)return;
+  for(const c of del)setBlock(c[0],c[1],c[2],0);
+  needSave=true;
+}
 function genHook(x,y,z,b,old){
+  if(byPlayer&&b===0&&old!==0)setTimeout(()=>{try{floatCheck(x,y,z)}catch(e){}},0);
   if(b===BUSSTOP&&old!==BUSSTOP&&byPlayer)busStopAdd(x,y,z);
   if(old===BUSSTOP&&b!==BUSSTOP)busStopDel(x,y,z);
   if(b===MBOX&&old!==MBOX&&byPlayer){
