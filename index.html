@@ -907,8 +907,12 @@ let METROID=0;
   const fn=(nb,open,idf)=>{
     idf=idf||(()=>0);
     const e=RAILB[idf(1,0)],w=RAILB[idf(-1,0)],n=RAILB[idf(0,-1)],s=RAILB[idf(0,1)];
-    const X=e||w,Z=n||s,B=[[0,0,0,16,1,16,grav]];
-    if(X&&Z){
+    const ue=RAILB[idf(1,0,1)],uw=RAILB[idf(-1,0,1)],un=RAILB[idf(0,-1,1)],us=RAILB[idf(0,1,1)];
+    const RP=ue?[0,1]:uw?[0,-1]:us?[1,1]:un?[1,-1]:null;
+    const de=RAILB[idf(1,0,-1)],dw=RAILB[idf(-1,0,-1)],dn=RAILB[idf(0,-1,-1)],ds=RAILB[idf(0,1,-1)];
+    const flat=e||w||n||s;
+    const X=RP?RP[0]===0:(flat?(e||w):(de||dw)),Z=RP?RP[0]===1:(flat?(n||s):(dn||ds)),B=[[0,0,0,16,1,16,grav]];
+    if(!RP&&X&&Z){
       const sx=e?1:-1,sz=s?1:-1;
       [[9,1,1,11,2,15],[13,1,1,15,2,15],[1,1,9,15,2,11],[1,1,13,15,2,15]].forEach(b=>B.push(mir(b.concat(wood),sx,sz)));
       [[3,1,3,16,3,5],[11,1,11,16,3,13],[3,1,3,5,3,16],[11,1,11,13,3,16]].forEach(b=>B.push(mir(b.concat(steel),sx,sz)));
@@ -919,6 +923,7 @@ let METROID=0;
       [1,5,9,13].forEach(a=>B.push([a,1,1,a+2,2,15,wood]));
       B.push([0,1,3,16,3,5,steel],[0,1,11,16,3,13,steel]);
     }
+    if(RP)for(const bb of B)bb[7]=RP;
     return B;
   };
   const icon=sprite((x,y)=>{
@@ -1904,12 +1909,13 @@ function nbAt(ch,x,y,z){
 }
 function emitModel(g,boxes,lx,y,lz,EM,b,LK){
   for(const bb of boxes){
-    const X=[bb[0]/16,bb[3]/16],Y=[bb[1]/16,bb[4]/16],Z=[bb[2]/16,bb[5]/16],tile=bb[6];
+    const X=[bb[0]/16,bb[3]/16],Y=[bb[1]/16,bb[4]/16],Z=[bb[2]/16,bb[5]/16],tile=bb[6],RP=bb[7];
     const tx=tile%TW,ty=Math.floor(tile/TW),u0=tx/TW+.002/TW,u1=(tx+1)/TW-.002/TW,v0=1-(ty+1)/TR+.002/TR,v1=1-ty/TR-.002/TR;
     for(let f=0;f<6;f++){
       const F=FACES[f],base=g.p.length/3;
       for(let q=0;q<4;q++){
-        const c=F.c[q],px=lx+X[c[0]],py=y+Y[c[1]],pz=lz+Z[c[2]];
+        const c=F.c[q],px=lx+X[c[0]],pz=lz+Z[c[2]];let py=y+Y[c[1]];
+        if(RP){const fr=RP[0]===0?X[c[0]]:Z[c[2]];py+=RP[1]>0?fr:1-fr}
         g.p.push(px,py,pz);g.u.push(UVQ[q][0]?u1:u0,UVQ[q][1]?v1:v0);g.c.push(F.s,F.s,F.s);
         g.l.push(glowAt(EM,px,py,pz,EMIT[b]||0,LK,null));
       }
@@ -2042,7 +2048,7 @@ function buildChunk(ch){
     const b=d[(y*CS+lz)*CS+lx];if(!b)continue;
     if(MODELS[b]){
       let bxs=MODELS[b];
-      if(typeof bxs==='function')bxs=bxs((ddx,ddz,ddy)=>{const nn=nbAt(ch,lx+ddx,y+(ddy||0),lz+ddz);return CONN[nn]||isOpaque(nn)},!!(ch.od&&ch.od.has((y*CS+lz)*CS+lx)),(ddx,ddz)=>nbAt(ch,lx+ddx,y,lz+ddz));
+      if(typeof bxs==='function')bxs=bxs((ddx,ddz,ddy)=>{const nn=nbAt(ch,lx+ddx,y+(ddy||0),lz+ddz);return CONN[nn]||isOpaque(nn)},!!(ch.od&&ch.od.has((y*CS+lz)*CS+lx)),(ddx,ddz,ddy)=>nbAt(ch,lx+ddx,y+(ddy||0),lz+ddz));
       emitModel(A,bxs,lx,y,lz,EM,b,LK);continue}
     const g=LV[b]?C:(ISW[b]?B:A),def=DEF[b],op=isOpaque(b);
     let hh=1;
@@ -2707,6 +2713,13 @@ function toggleDoor(x,y,z){
 const trains=[],stopM=new Map();let riding=null;
 const glassMat=new THREE.MeshBasicMaterial({color:0x7fa6cc,transparent:true,opacity:.35,depthWrite:false});
 const TSPEED=5.5;
+function railNext(x,y,z,dx,dz){
+  const X=x+dx,Z=z+dz;if(!chunkMap.has(ckey(X>>4,Z>>4)))return null;
+  if(RAILB[get(X,y,Z)]===1)return y;
+  if(RAILB[get(X,y+1,Z)]===1)return y+1;
+  if(RAILB[get(X,y-1,Z)]===1)return y-1;
+  return null}
+const RN=(t,dx,dz)=>railNext(t.cx,t.cy,t.cz,dx,dz)!==null;
 function isRailAt(x,y,z){return chunkMap.has(ckey(x>>4,z>>4))&&RAILB[get(x,y,z)]===1}
 function glassBox(parent,w,h,d,x,y,z){const q=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),glassMat);q.position.set(x,y,z);parent.add(q);return q}
 function buildTrainModel(){
@@ -2743,7 +2756,11 @@ function addTrain(cx,cy,cz,dx,dz){
 }
 function posTrain(t,dt){
   t.px=t.cx+.5+t.dx*t.f;t.pz=t.cz+.5+t.dz*t.f;
-  t.g.position.set(t.px,t.cy+.19,t.pz);
+  let h=t.cy,pt=0;
+  if(RAILB[get(t.cx+t.dx,t.cy+1,t.cz+t.dz)]===1&&RAILB[get(t.cx+t.dx,t.cy,t.cz+t.dz)]!==1){h=t.cy+t.f;pt=-Math.PI/4}
+  else if(RAILB[get(t.cx-t.dx,t.cy+1,t.cz-t.dz)]===1&&RAILB[get(t.cx+t.dx,t.cy+1,t.cz+t.dz)]!==1){h=t.cy+1-t.f;pt=Math.PI/4}
+  t.pt=(t.pt||0)+(pt-(t.pt||0))*(dt>0?Math.min(1,dt*9):1);t.g.rotation.order='YXZ';t.g.rotation.x=t.pt;
+  t.g.position.set(t.px,h+.19,t.pz);
   const tg=Math.atan2(t.dx,t.dz);let df=tg-t.yaw;while(df>Math.PI)df-=2*Math.PI;while(df<-Math.PI)df+=2*Math.PI;
   t.yaw+=dt>0?df*Math.min(1,dt*9):df;t.g.rotation.y=t.yaw;
 }
@@ -2759,33 +2776,34 @@ function loopsBack(t,d){
 }
 function chooseDir(t){
   const c=[[t.dx,t.dz],[-t.dz,t.dx],[t.dz,-t.dx]];
-  if(!isRailAt(t.cx+c[0][0],t.cy,t.cz+c[0][1])&&isRailAt(t.cx+c[1][0],t.cy,t.cz+c[1][1])&&isRailAt(t.cx+c[2][0],t.cy,t.cz+c[2][1])){
+  if(!RN(t,c[0][0],c[0][1])&&RN(t,c[1][0],c[1][1])&&RN(t,c[2][0],c[2][1])){
     const pick=loopsBack(t,c[1])?c[1]:(loopsBack(t,c[2])?c[2]:c[1]);
     t.dx=pick[0];t.dz=pick[1];return true;
   }
-  for(const d of c)if(isRailAt(t.cx+d[0],t.cy,t.cz+d[1])){t.dx=d[0];t.dz=d[1];return true}
-  if(isRailAt(t.cx-t.dx,t.cy,t.cz-t.dz)){t.dx=-t.dx;t.dz=-t.dz;t.yaw=Math.atan2(t.dx,t.dz);return true}
+  for(const d of c)if(RN(t,d[0],d[1])){t.dx=d[0];t.dz=d[1];return true}
+  if(RN(t,-t.dx,-t.dz)){t.dx=-t.dx;t.dz=-t.dz;t.yaw=Math.atan2(t.dx,t.dz);return true}
   return false;
 }
 function isStop(x,y,z){return !!(cur&&cur.metroStops&&cur.metroStops[x+','+y+','+z])}
 const VMAX=200/3.6,TACC=14,TDEC=20,VCURVE=14;
 function aheadLimit(t){
-  let cx=t.cx,cz=t.cz,dx=t.dx,dz=t.dz,lim=t.zone||VMAX;
+  let cx=t.cx,cz=t.cz,dx=t.dx,dz=t.dz,y=t.cy,lim=t.zone||VMAX;
   const cons=(i,vt)=>{const d=Math.max(0,i-t.f);lim=Math.min(lim,Math.sqrt(vt*vt+2*TDEC*d))};
   for(let i=1;i<=110;i++){
     const nx=cx+dx,nz=cz+dz;
     if(!chunkMap.has(ckey(nx>>4,nz>>4))){cons(i-1,0);break}
-    if(!RAILB[get(nx,t.cy,nz)]){
+    const yn=railNext(cx,y,cz,dx,dz);
+    if(yn===null){
       let turned=false;
-      for(const d of [[-dz,dx],[dz,-dx]])if(isRailAt(cx+d[0],t.cy,cz+d[1])){dx=d[0];dz=d[1];turned=true;break}
+      for(const d of [[-dz,dx],[dz,-dx]])if(isRailAt(cx+d[0],y,cz+d[1])){dx=d[0];dz=d[1];turned=true;break}
       if(!turned){cons(i-1,0);break}
       cons(i-1,VCURVE);
-      if(i>1&&isStop(cx,t.cy,cz)){cons(i-1,0);break}
+      if(i>1&&isStop(cx,y,cz)){cons(i-1,0);break}
       continue;
     }
-    cx=nx;cz=nz;
-    {const lv=limitAt(cx,t.cy,cz);if(lv)cons(i,Math.min(lv/3.6,VMAX))}
-    if(isStop(cx,t.cy,cz)){cons(i,0);break}
+    cx=nx;cz=nz;y=yn;
+    {const lv=limitAt(cx,y,cz);if(lv)cons(i,Math.min(lv/3.6,VMAX))}
+    if(isStop(cx,y,cz)){cons(i,0);break}
   }
   return lim;
 }
@@ -2809,7 +2827,7 @@ function updateTrains(dt){
       if(t.wait<=0){t.wait=0;t.stopped=false;chooseDir(t)}
       posTrain(t,dt);continue;
     }
-    if(t.f===0&&!isRailAt(t.cx+t.dx,t.cy,t.cz+t.dz)){
+    if(t.f===0&&!RN(t,t.dx,t.dz)){
       if(!chunkMap.has(ckey((t.cx+t.dx)>>4,(t.cz+t.dz)>>4))||!chooseDir(t)){t.v=0;posTrain(t,dt);continue}
     }
     if(dt>0){
@@ -2820,10 +2838,10 @@ function updateTrains(dt){
       while(dist>0){
         const rem=1-t.f;
         if(dist<rem){t.f+=dist;break}
-        dist-=rem;t.f=0;t.cx+=t.dx;t.cz+=t.dz;needSave=true;
+        dist-=rem;t.f=0;{const ny=railNext(t.cx,t.cy,t.cz,t.dx,t.dz);if(ny!==null)t.cy=ny}t.cx+=t.dx;t.cz+=t.dz;needSave=true;
         {const lv=limitAt(t.cx,t.cy,t.cz);if(lv){t.zone=Math.min(lv/3.6,VMAX);if(riding===t)say('Limitation de vitesse : '+lv+' km/h','#ffd86b')}}
         if(isStop(t.cx,t.cy,t.cz)){t.wait=7;t.stopped=true;t.v=0;if(riding===t)say('Arrêt : clic droit sur le métro pour descendre.','#a8e6ff');break}
-        if(!isRailAt(t.cx+t.dx,t.cy,t.cz+t.dz)){
+        if(!RN(t,t.dx,t.dz)){
           const odx=t.dx,odz=t.dz;
           if(!chooseDir(t)){t.v=0;break}
           if(t.dx===-odx&&t.dz===-odz){t.wait=2;t.v=0;break}
