@@ -4032,8 +4032,9 @@ function railPowSet(){
     const q=[],D=[[1,0],[-1,0],[0,1],[0,-1]];
     for(const r of L){
       if(get(r.x,r.y,r.z)!==RELEC||genCtl(r.x,r.y,r.z)!==true)continue;
-      for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){
-        const a=r.x+d[0],b=r.y+d[1],c=r.z+d[2];
+      for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(let l=-3;l<=3;l++){
+        if(i*i+j*j+l*l>12)continue;
+        const a=r.x+i,b=r.y+j,c=r.z+l;
         if(chunkMap.has(ckey(a>>4,c>>4))&&RAILB[get(a,b,c)]===1){const k=a+','+b+','+c;if(!S.has(k)){S.add(k);q.push([a,b,c])}}}}
     while(q.length&&S.size<40000){
       const c=q.pop();
