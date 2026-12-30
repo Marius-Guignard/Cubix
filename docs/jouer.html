@@ -2366,26 +2366,37 @@ const WNB=[[0,0,0],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
 const lq=new Set();let lavaFT=0;
 function wake(x,y,z){for(const o of WNB){const yy=y+o[1];if(yy>=0&&yy<H){const k=(x+o[0])+','+yy+','+(z+o[2]);wq.add(k);lq.add(k)}}}
 function supported(x,y,z){return y<=0||solidAt(x,y-1,z)||get(x,y-1,z)===WATER}
+const BFJ=[];let bfT=0;
 function basinFill(sx,sy,sz){
-  const LIM=6000,seen=new Set(),q=[[sx,sy,sz]],fill=[];
-  seen.add(sx+','+sy+','+sz);
-  for(let qi=0;qi<q.length;qi++){
-    const c=q[qi];
-    if(q.length>LIM)return;
-    for(const o of [[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,-1,0]]){
-      const x=c[0]+o[0],y=c[1]+o[1],z=c[2]+o[2];
+  const LIM=1000000000,seen=new Map(),NB=(CS*CS*H)>>3;
+  let cap=1<<16,qx=new Int32Array(cap),qy=new Int32Array(cap),qz=new Int32Array(cap),n=0;
+  const mark=(x,y,z)=>{const ck=ckey(x>>4,z>>4);let a=seen.get(ck);if(!a){a=new Uint8Array(NB);seen.set(ck,a)}
+    const i=(y*CS+(z&15))*CS+(x&15),bi=i>>3,m=1<<(i&7);if(a[bi]&m)return false;a[bi]|=m;return true};
+  const push=(x,y,z)=>{if(n>=cap){cap*=2;const a=new Int32Array(cap),b=new Int32Array(cap),c=new Int32Array(cap);a.set(qx);b.set(qy);c.set(qz);qx=a;qy=b;qz=c}qx[n]=x;qy[n]=y;qz[n]=z;n++};
+  mark(sx,sy,sz);push(sx,sy,sz);
+  const D=[[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,-1,0]];
+  for(let qi=0;qi<n;qi++){
+    if(n>LIM)return;
+    const cx=qx[qi],cy=qy[qi],cz=qz[qi];
+    for(const o of D){
+      const x=cx+o[0],y=cy+o[1],z=cz+o[2];
       if(y<0)return;
       if(!chunkMap.has(ckey(x>>4,z>>4)))return;
-      const k=x+','+y+','+z;if(seen.has(k))continue;
       const b=get(x,y,z);
       if(b!==0&&!ISW[b])continue;
-      seen.add(k);q.push([x,y,z]);
-      if(b===0||(WLV[b]&&b!==WATER))fill.push([x,y,z]);
-    }
+      if(!mark(x,y,z))continue;
+      push(x,y,z)}
   }
-  if(q.length>LIM)return;
-  fill.sort((a,b)=>a[1]-b[1]);
-  for(const f of fill)setBlock(f[0],f[1],f[2],WATER);
+  BFJ.push({qx,qy,qz,n,i:0});
+  if(!bfT)bfT=setInterval(()=>{
+    let k=0;
+    while(BFJ.length&&k<4000){
+      const Q=BFJ[0];
+      while(Q.i<Q.n&&k<4000){const i=Q.i++,x=Q.qx[i],y=Q.qy[i],z=Q.qz[i],b=get(x,y,z);
+        if(b===0||(WLV[b]&&b!==WATER)){setBlock(x,y,z,WATER);k++}}
+      if(Q.i>=Q.n)BFJ.shift()}
+    if(!BFJ.length){clearInterval(bfT);bfT=0}
+  },30);
 }
 function waterTick(){
   if(!wq.size||!cur)return;
