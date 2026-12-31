@@ -2944,6 +2944,19 @@ function ridePlayer(){
   const ty=t.yaw,lz=t.lz||0,lx=t.lx||0;
   P.x=t.px+Math.sin(ty)*lz+Math.cos(ty)*lx;P.y=t.g.position.y+.5;P.z=t.pz+Math.cos(ty)*lz-Math.sin(ty)*lx;P.vx=0;P.vy=0;P.vz=0;P.ground=true;
 }
+function linePoleAtRay(h){
+  if(!cur||!cur.lines||!cur.lines.length)return null;
+  const o=camera.position;camera.getWorldDirection(dirV);
+  let lim=6;if(h){lim=Math.min(6,Math.hypot(h.x+.5-o.x,h.y+.5-o.y,h.z+.5-o.z))+.3}
+  let best=null,bd=lim;
+  for(const L of cur.lines)for(const p of L.poles){
+    const lo=[p[0]+.5-.22,p[1],p[2]+.5-.22],hi=[p[0]+.5+.22,p[1]+3.3,p[2]+.5+.22],oo=[o.x,o.y,o.z],dd=[dirV.x,dirV.y,dirV.z];
+    let t0=0,t1=bd,ok=true;
+    for(let i=0;i<3;i++){
+      if(Math.abs(dd[i])<1e-6){if(oo[i]<lo[i]||oo[i]>hi[i]){ok=false;break}}
+      else{let a=(lo[i]-oo[i])/dd[i],b=(hi[i]-oo[i])/dd[i];if(a>b){const t=a;a=b;b=t}t0=Math.max(t0,a);t1=Math.min(t1,b);if(t0>t1){ok=false;break}}}
+    if(ok&&t0<bd){bd=t0;best=L}}
+  return best}
 function trainAtRay(h){
   const o=camera.position;camera.getWorldDirection(dirV);
   let best=null,bd=6;
@@ -3044,6 +3057,7 @@ function doAction0(button,first){
   if(busDrv){if(button===2&&first)busDismount();else if(button===0&&first)busPress();return}
   if(riding){if(button===2&&first)tryDismount();return}
   if(first&&(button===0||button===2)){const bs=busAtRay(h);if(bs){if(button===2)busBoard(bs);else{busRemove(bs);if(!creative){bag[BUSID]=(bag[BUSID]||0)+1;refreshSlots()}say('Bus retiré.')}return}}
+  if(first&&button===0){const ln=linePoleAtRay(h);if(ln){cur.lines=cur.lines.filter(q=>q!==ln);removeLineMesh(ln.id);needSave=true;say('🔌 Ligne électrique supprimée.','#ff8a8a');return}}
   if(first&&button===0){const rv=rsAt(h);if(rv&&rv.kind==='c'&&rv.st!=='dead'){rsKill(rv);return}}
   if(first&&(button===0||button===2)){const tr=trainAtRay(h);if(tr){if(button===2)boardTrain(tr);else{removeTrain(tr);if(!creative){bag[METROID]=(bag[METROID]||0)+1;refreshSlots()}say('Métro retiré.')}return}}
   if(button===2&&first){
