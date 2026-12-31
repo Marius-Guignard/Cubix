@@ -4133,7 +4133,7 @@ function genHook(x,y,z,b,old){
   if(old===BUSSTOP&&b!==BUSSTOP)busStopDel(x,y,z);
   if(b===RELEC&&old!==RELEC&&cur){const L=cur.rels||(cur.rels=[]);if(!L.some(r=>r.x===x&&r.y===y&&r.z===z))L.push({x,y,z});needSave=true;RPT=-9}
   if(old===RELEC&&b!==RELEC&&cur&&cur.rels){cur.rels=cur.rels.filter(r=>!(r.x===x&&r.y===y&&r.z===z));needSave=true;RPT=-9}
-  if(b===GRIDT&&old!==GRIDT&&byPlayer){setTimeout(()=>{if(get(x,y,z)===GRIDT)setBlock(x,y,z,0);lineModal()},30);return}
+  if(b===GRIDT&&old!==GRIDT&&byPlayer){setTimeout(()=>{if(get(x,y,z)===GRIDT)setBlock(x,y,z,0);if(!creative){bag[GRIDT]=(bag[GRIDT]||0)+1;refreshSlots()}polePlace(x,y,z)},30);return}
   if(b===LELEC&&old!==LELEC&&cur){const L=cur.lels||(cur.lels=[]);if(!L.some(r=>r.x===x&&r.y===y&&r.z===z))L.push({x,y,z});needSave=true}
   if(old===LELEC&&b!==LELEC&&cur&&cur.lels){cur.lels=cur.lels.filter(r=>!(r.x===x&&r.y===y&&r.z===z));needSave=true}
   if(b===RELAY&&old!==RELAY&&byPlayer){
@@ -6506,6 +6506,20 @@ function gridCompute(){
   relays.forEach((g,i)=>{if((g._live===true)!==prev[i]){genApply(g);RPT=-9;say(g._live?'⚡ Régénérateur alimenté par la ligne.':'⚡ Régénérateur : plus de courant sur la ligne.',g._live?'#8be28b':'#ff8a8a')}})}
 let GRIDLIVE={};
 setInterval(()=>{try{if(mode==='game'&&cur)gridCompute()}catch(e){}},1000);
+let LINEOPEN=null;
+function polePlace(x,y,z){
+  if(!cur)return;const Ls=cur.lines||(cur.lines=[]);
+  let L=LINEOPEN&&Ls.includes(LINEOPEN)?LINEOPEN:null;
+  if(!L){L={id:Date.now().toString(36)+Math.random().toString(36).slice(2,4),pts:[],poles:[],open:true};Ls.push(L);LINEOPEN=L}
+  if(L.poles.some(q=>q[0]===x&&q[2]===z)){return}
+  if(L.poles.length>=400){say('Ligne trop longue (400 poteaux maximum).','#ff8a8a');return}
+  L.poles.push([x,y,z]);needSave=true;makeLineMesh(L);
+  say(L.poles.length===1?'🔌 Premier poteau posé. Pose le suivant où tu veux : ils se relient tout seuls.':'🔌 Poteau '+L.poles.length+' relié.','#8be28b')}
+function lineFinish(){
+  const L=LINEOPEN;LINEOPEN=null;if(!L||!cur||!cur.lines)return;delete L.open;
+  if(L.poles.length<2){cur.lines=cur.lines.filter(q=>q!==L);removeLineMesh(L.id);needSave=true;return}
+  needSave=true;say('🔌 Ligne terminée : '+L.poles.length+' poteaux. Pose un électrificateur de ligne près du premier poteau.','#8be28b')}
+setInterval(()=>{try{if(LINEOPEN&&(!cur||HOTBAR[sel]!==GRIDT))lineFinish()}catch(e){}},150);
 function lineModal(){
   if(!cur||mode==='menu')return;modalPause();
   showModal(m=>{
