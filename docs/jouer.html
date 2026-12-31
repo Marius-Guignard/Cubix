@@ -5554,7 +5554,7 @@ function rsRemove(e){
   if(e.dsp){scene.remove(e.dsp);e.dsp=null}
 }
 function restoClear(){while(RES.length)rsRemove(RES[0]);if(RS.privM){RS.privM.forEach(m=>scene.remove(m));RS.privM.clear()}RS.privA=[];(RS.lcds||[]).forEach(l=>scene.remove(l.sp));RS.lcds=[];RS.plates.forEach(p=>{if(p.spr)scene.remove(p.spr)});RS.plates=[];RS.cookReq=[];RS.spawn=5}
-function rsGround(x,z,y0){for(let y=y0+4;y>=y0-5;y--){const b=get(x,y-1,z);if(get(x,y,z)===0&&get(x,y+1,z)===0&&b!==0&&!ISW[b])return y}return null}
+function rsGround(x,z,y0){for(const dy of [0,-1,1,-2,2,-3,3,-4,4,-5]){const y=y0+dy;const b=get(x,y-1,z);if(get(x,y,z)===0&&get(x,y+1,z)===0&&b!==0&&!ISW[b])return y}return null}
 function rsTables(){
   const out=[];
   ((cur&&cur.resto&&cur.resto.tables)||[]).forEach(k=>{const a=k.split(',').map(Number);if(get(a[0],a[1],a[2])===RTAB)out.push(a)});
@@ -5985,18 +5985,19 @@ function updateResto(dt,light){
       let job=e.job;
       if(job&&(!RES.includes(job)||!job.seat||job.wt!==e)){e.job=job=null;rsCarry(e,null);e.st='idle'}
       if(!job&&(e.tray.visible||(e.st!=='idle'))){rsCarry(e,null);e.st='idle'}
+      const wOK=c=>{if(!c.seat)return false;const dd=w=>Math.hypot(w.x-(c.seat.x+.5),w.z-(c.seat.z+.5));let m=1e9;for(const w of RES)if(w.kind==='w'){const q=dd(w);if(q<m)m=q}return dd(e)<=m+18};
       if(!job){
-        const rd=cust.find(c=>c.seat&&!c.wt&&c.st==='ready');
+        const rd=cust.find(c=>c.seat&&!c.wt&&c.st==='ready'&&wOK(c));
         const pl=rd&&RS.plates.find(p=>p.c===rd);
         if(pl){rd.wt=e;e.job=job=rd;e.st='topick';rsCarry(e,null);e.t=0;e.go=rsCell(pl.a,e)}
       }
       if(!job){
-        const c=cust.find(c=>c.seat&&!c.wt&&((c.st==='seated'&&c.t>4)||(c.st==='ordered'&&c.t>14)));
+        const c=cust.find(c=>c.seat&&!c.wt&&wOK(c)&&((c.st==='seated'&&c.t>4)||(c.st==='ordered'&&c.t>14)));
         if(c){c.wt=e;e.job=job=c;e.st=c.st==='seated'?'toorder':'toserve';rsCarry(e,e.st==='toserve'?c.dish:null);e.t=0;e.go=rsSide(c.seat)}
       }
       if(!job){
         e.t-=dt;
-        if(e.t<=0){e.t=3+Math.random()*4;const t=RS.tabs.length?RS.tabs[Math.floor(Math.random()*RS.tabs.length)]:null;if(t){e.tx=t[0]+.5+(Math.random()-.5)*5;e.tz=t[2]+.5+(Math.random()-.5)*5}}
+        if(e.t<=0){e.t=3+Math.random()*4;if(e.home){const hh=e.home.split(',').map(Number);e.tx=hh[0]+.5;e.tz=hh[2]+.5}}
         const d=rsWalk(e,dt,e.tx,e.tz,1.1);if(e.moving)e.g.rotation.y=e.ang;
         if(e.stuck>4){e.tx=e.x;e.tz=e.z;e.stuck=0}
       }else if(e.st==='topick'){
