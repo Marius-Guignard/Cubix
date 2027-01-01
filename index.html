@@ -6588,13 +6588,11 @@ function gridCompute(){
   for(let it=0;it<8;it++){
     const nl={};
     for(const L of lines){
-      const f=L.poles[0];
-      nl[L.id]=els.some(e=>(!chunkMap.has(ckey(e.x>>4,e.z>>4))||get(e.x,e.y,e.z)===LELEC)&&Math.hypot(e.x-f[0],e.z-f[2])<=3.5&&Math.abs(e.y-f[1])<=5&&genCtl(e.x,e.y,e.z)===true)}
+      nl[L.id]=[L.poles[0],L.poles[L.poles.length-1]].some(f=>els.some(e=>(!chunkMap.has(ckey(e.x>>4,e.z>>4))||get(e.x,e.y,e.z)===LELEC)&&Math.hypot(e.x-f[0],e.z-f[2])<=4.5&&Math.abs(e.y-f[1])<=6&&genCtl(e.x,e.y,e.z)===true))}
     let ch=false;
     relays.forEach((g,i)=>{
       if(frozen[i])return;
-      const L=lines.find(l=>{const e=l.poles[l.poles.length-1];return Math.hypot(g.x-e[0],g.z-e[2])<=3.5&&Math.abs(g.y-e[1])<=5});
-      const v=!!(L&&nl[L.id]&&get(g.x,g.y,g.z)===RELAY);
+      const v=get(g.x,g.y,g.z)===RELAY&&lines.some(l=>nl[l.id]&&[l.poles[0],l.poles[l.poles.length-1]].some(e=>Math.hypot(g.x-e[0],g.z-e[2])<=4.5&&Math.abs(g.y-e[1])<=6));
       if(v!==(g._live===true)){g._live=v;ch=true}});
     live=nl;if(!ch)break}
   GRIDLIVE=live;
@@ -6701,8 +6699,10 @@ function tcRemoveStation(s){
   const D=tcData();if(!D)return;
   D.st=D.st.filter(o=>o!==s);D.st.forEach(o=>{o.links=o.links.filter(i=>i!==s.id)});needSave=true;tcCalc()}
 function tcMotorNear(a){
-  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=-1;dy<=1;dy++)if(get(a.x+dx,a.y+dy,a.z+dz)===GMOT)return{x:a.x+dx,y:a.y+dy,z:a.z+dz};
-  return null}
+  /* zone pas chargée : on garde le moteur déjà connu (sinon la ligne s'arrête d'un coup) */
+  if(!chunkMap.has(ckey((a.x-2)>>4,(a.z-2)>>4))||!chunkMap.has(ckey((a.x+2)>>4,(a.z+2)>>4))||!chunkMap.has(ckey((a.x-2)>>4,(a.z+2)>>4))||!chunkMap.has(ckey((a.x+2)>>4,(a.z-2)>>4)))return a._mot||null;
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=-1;dy<=1;dy++)if(get(a.x+dx,a.y+dy,a.z+dz)===GMOT)return(a._mot={x:a.x+dx,y:a.y+dy,z:a.z+dz});
+  a._mot=null;return null}
 function tcTop(a){return a.t==='p'?a.y+3.0:a.y+4.36}
 function tcCalc(){
   const D=cur&&cur.tc;TCL=[];TCMOT=new Map();
