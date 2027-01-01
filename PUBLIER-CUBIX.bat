@@ -45,14 +45,13 @@ call npm install
 if errorlevel 1 goto erreur
 call npm run dist
 if errorlevel 1 goto erreur
-copy /y "dist\Cubix-Setup-1.0.0.exe" "dist\Cubix-Setup.exe" >nul
-if errorlevel 1 goto erreur
+if not exist "dist\Cubix-Setup-1.0.0.exe" goto erreur
 echo.
-echo [2/3] Le nouvel installateur est pret : dist\Cubix-Setup.exe
+echo [2/3] Le nouvel installateur est pret : dist\Cubix-Setup-1.0.0.exe
 echo.
 echo ===== Deux questions =====
 echo.
-echo Question 1 : installer cette version sur cet ordinateur ?
+echo Question 1 : remplacer l'ancien installateur du dossier dist ^(dist\Cubix-Setup.exe^) par le nouveau ?
 choice /c YN /n /m "   Y = oui, N = non : "
 set "REP1=%errorlevel%"
 echo.
@@ -63,8 +62,9 @@ choice /c YN /n /m "   Y = oui, N = non : "
 set "REP2=%errorlevel%"
 echo.
 if "%REP1%"=="1" (
-  echo Lancement de l'installateur sur cet ordinateur...
-  start /wait "" "dist\Cubix-Setup.exe"
+  copy /y "dist\Cubix-Setup-1.0.0.exe" "dist\Cubix-Setup.exe" >nul
+  if errorlevel 1 goto erreur
+  echo L'ancien installateur est remplace par le nouveau : dist\Cubix-Setup.exe
 )
 if not "%REP2%"=="1" (
   echo.
@@ -89,7 +89,11 @@ if errorlevel 1 (
 )
 gh release view v1 --repo Marius-Guignard/Cubix >nul 2>nul
 if errorlevel 1 gh release create v1 --repo Marius-Guignard/Cubix --title "Cubix" --notes "Installateur Cubix"
-gh release upload v1 "dist\Cubix-Setup.exe" --clobber --repo Marius-Guignard/Cubix
+if exist "%TEMP%\cubix-up" rmdir /s /q "%TEMP%\cubix-up"
+mkdir "%TEMP%\cubix-up"
+copy /y "dist\Cubix-Setup-1.0.0.exe" "%TEMP%\cubix-up\Cubix-Setup.exe" >nul
+if errorlevel 1 goto erreur
+gh release upload v1 "%TEMP%\cubix-up\Cubix-Setup.exe" --clobber --repo Marius-Guignard/Cubix
 if errorlevel 1 goto erreur
 echo.
 echo [3/3] Termine ! Le bouton "Installer Cubix" du site telecharge maintenant le nouvel installateur.
