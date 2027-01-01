@@ -1,27 +1,40 @@
 @echo off
 chcp 65001 >nul
+setlocal EnableDelayedExpansion
+cd /d "%~dp0"
+set "CFG=%~dp0chemin-cubix.txt"
+set "EXE="
+if exist "%CFG%" set /p EXE=<"%CFG%"
+if defined EXE (
+  if not exist "!EXE!" (
+    echo L'emplacement enregistre n'existe plus, choisis-le de nouveau.
+    set "EXE="
+  )
+)
+if not defined EXE (
+  echo Premiere fois : choisis le dossier ou Cubix est installe.
+  echo ^(le dossier qui contient Cubix.exe, par exemple C:\Program Files\Cubix^)
+  set "DIR="
+  for /f "usebackq delims=" %%D in (`powershell -NoProfile -STA -Command "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description='Dossier ou Cubix est installe (celui qui contient Cubix.exe)'; $f.SelectedPath='C:\Program Files'; if($f.ShowDialog() -eq 'OK'){$f.SelectedPath}"`) do set "DIR=%%D"
+  if not defined DIR (
+    echo Aucun dossier choisi.
+    pause
+    exit /b 1
+  )
+  if exist "!DIR!\Cubix.exe" set "EXE=!DIR!\Cubix.exe"
+  if not defined EXE if exist "!DIR!\Cubix\Cubix.exe" set "EXE=!DIR!\Cubix\Cubix.exe"
+  if not defined EXE (
+    echo Cubix.exe est introuvable dans ce dossier. Relance ce fichier et choisis le bon dossier.
+    pause
+    exit /b 1
+  )
+  >"%CFG%" echo(!EXE!
+  echo Emplacement enregistre : il ne sera plus demande.
+)
 echo ===== Redemarrage de Cubix =====
 taskkill /F /IM Cubix.exe >nul 2>nul
 timeout /t 2 /nobreak >nul
-set "EXE="
-if exist "%LOCALAPPDATA%\Programs\Cubix\Cubix.exe" set "EXE=%LOCALAPPDATA%\Programs\Cubix\Cubix.exe"
-if not defined EXE if exist "%ProgramFiles%\Cubix\Cubix.exe" set "EXE=%ProgramFiles%\Cubix\Cubix.exe"
-if not defined EXE if exist "%ProgramFiles(x86)%\Cubix\Cubix.exe" set "EXE=%ProgramFiles(x86)%\Cubix\Cubix.exe"
-if defined EXE (
-  start "" "%EXE%"
-  echo Cubix relance.
-  timeout /t 2 /nobreak >nul
-  exit /b
-)
-if exist "%~dp0dist\win-unpacked\Cubix.exe" (
-  start "" "%~dp0dist\win-unpacked\Cubix.exe"
-  exit /b
-)
-for %%L in ("%APPDATA%\Microsoft\Windows\Start Menu\Programs\Cubix.lnk" "%ProgramData%\Microsoft\Windows\Start Menu\Programs\Cubix.lnk" "%USERPROFILE%\Desktop\Cubix.lnk") do (
-  if exist %%L (
-    start "" %%L
-    exit /b
-  )
-)
-echo Cubix est introuvable. Installe-le avec Cubix-Setup.exe puis relance ce fichier.
-pause
+start "" "!EXE!"
+echo Cubix relance.
+timeout /t 2 /nobreak >nul
+exit /b 0

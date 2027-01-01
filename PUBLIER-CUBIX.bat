@@ -31,12 +31,13 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo [1/2] Le jeu en ligne du site est envoye (il se met a jour tout seul en 1 a 2 minutes).
+echo [1/3] La nouvelle version du jeu est envoyee : les applications Cubix deja installees
+echo       la recevront toutes seules au prochain lancement (le site aussi, en 1 a 2 minutes).
 echo.
 echo ===== Creation du nouvel installateur =====
 where npm >nul 2>nul
 if errorlevel 1 (
-  echo Node.js n'est pas installe : l'installateur n'est pas remplace. Installe Node.js sur nodejs.org puis relance.
+  echo Node.js n'est pas installe : l'installateur n'est pas cree. Installe Node.js sur nodejs.org puis relance.
   pause
   exit /b 1
 )
@@ -47,6 +48,30 @@ if errorlevel 1 goto erreur
 copy /y "dist\Cubix-Setup-1.0.0.exe" "dist\Cubix-Setup.exe" >nul
 if errorlevel 1 goto erreur
 echo.
+echo [2/3] Le nouvel installateur est pret : dist\Cubix-Setup.exe
+echo.
+echo ===== Deux questions =====
+echo.
+echo Question 1 : installer cette version sur cet ordinateur ?
+choice /c YN /n /m "   Y = oui, N = non : "
+set "REP1=%errorlevel%"
+echo.
+echo Question 2 : mettre ce nouvel installateur sur le site ^(bouton "Installer Cubix"^) ?
+echo   Si tu dis N, le bouton du site garde l'installateur precedent, mais les applications
+echo   deja installees recoivent quand meme la nouvelle version.
+choice /c YN /n /m "   Y = oui, N = non : "
+set "REP2=%errorlevel%"
+echo.
+if "%REP1%"=="1" (
+  echo Lancement de l'installateur sur cet ordinateur...
+  start /wait "" "dist\Cubix-Setup.exe"
+)
+if not "%REP2%"=="1" (
+  echo.
+  echo Installateur du site non modifie. Les applications installees ont la nouvelle version.
+  pause
+  exit /b 0
+)
 echo ===== Remplacement de l'installateur sur le site =====
 where gh >nul 2>nul
 if errorlevel 1 (
@@ -67,7 +92,7 @@ if errorlevel 1 gh release create v1 --repo Marius-Guignard/Cubix --title "Cubix
 gh release upload v1 "dist\Cubix-Setup.exe" --clobber --repo Marius-Guignard/Cubix
 if errorlevel 1 goto erreur
 echo.
-echo [2/2] Termine ! Le bouton "Installer Cubix" du site telecharge maintenant le nouvel installateur.
+echo [3/3] Termine ! Le bouton "Installer Cubix" du site telecharge maintenant le nouvel installateur.
 pause
 exit /b 0
 :erreur
