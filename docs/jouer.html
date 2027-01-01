@@ -1474,7 +1474,7 @@ const CASHIERID=1302;CHARBYID[CASHIERID]={id:CASHIERID,n:'Caissier',e:'💁',k:-
       GSCR=reg('Transport','Écran de télécabine',iScr,tg,tg,true);MODELS[GSCR]=[[0,4,14,16,12,16,tg]];PASSB[GSCR]=0;
       const tpT=sprite((x,y)=>{if(x<1||x>14)return[235,200,60,255];return((x+y)%6<3)?[58,62,70,255]:[48,52,60,255]});
       const iTap=sprite((x,y)=>{if(y<6||y>10)return null;if(y===6||y===10||x<1||x>14)return[235,200,60,255];return((x+y)%6<3)?[58,62,70,255]:[48,52,60,255]});
-      GTAP=reg('Transport','Tapis d\'embarquement',iTap,tpT,tg,true);MODELS[GTAP]=[[0,0,0,16,2,16,tpT]];PASSB[GTAP]=0})}
+      GTAP=reg('Transport','Tapis d\'embarquement',iTap,tpT,tg,true);MODELS[GTAP]=[[0,0,0,16,2,16,tpT]];PASSB[GTAP]=1})}
   {const mb=solidT([40,90,170]),mw=solidT([110,78,45]),mr=solidT([200,40,40]);
     const mi=sprite((x,y)=>{const e=Math.min(x,y,15-x,15-y);if(e<1)return[30,32,36,255];
       if(y>=3&&y<=8&&x>=2&&x<=13){if(y===3||y===8||x===2||x===13)return[20,50,110,255];if(y>=5&&y<=6&&x>=6&&x<=9)return[20,20,24,255];return[40,90,170,255]}
@@ -5232,7 +5232,7 @@ function frame(now){
     camera.position.copy(b.g.localToWorld(_bv.set(.62,.72+EYE,4.3)));
     _be.set(P.pitch,P.yaw-(b.yaw+Math.PI),0,'YXZ');_bq.setFromEuler(_be);
     camera.quaternion.copy(b.g.quaternion).multiply(_by).multiply(_bq)}
-  else{camera.position.set(P.x,P.y+EYE,P.z);
+  else{camera.position.set(P.x,P.y+(cabRide?1.15:EYE),P.z);
   camera.rotation.set(P.pitch,P.yaw,0)}
   camera.updateMatrixWorld();placeTowers();
   const h=(active&&!invOpen)?raycast():null;
@@ -6962,7 +6962,7 @@ function tcCarpetNear(cx,cz,fy){
   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){const x=bx+dx,z=bz+dz;if(Math.hypot(x+.5-cx,z+.5-cz)>.9)continue;
     for(let y=Math.floor(fy)-3;y<=Math.floor(fy)+1;y++)if(get(x,y,z)===GTAP&&tcCarpetOK(x,y,z)&&Math.abs(y+.125-fy)<2.2)return{x,y,z}}
   return null}
-function tcCabLand(t){P.x=t.x+.5;P.y=t.y+.14;P.z=t.z+.5;P.vx=P.vy=P.vz=0;cabRide=null;cabCool=4;say('🚡 Vous êtes descendu sur le tapis.','#a8e6ff')}
+function tcCabLand(t){P.x=t.x+.5;P.y=t.y+.01;P.z=t.z+.5;P.vx=P.vy=P.vz=0;cabRide=null;cabCool=4;say('🚡 Vous êtes descendu sur le tapis.','#a8e6ff')}
 function tcCabLeave(){
   const R=cabRide;if(!R)return;
   const c=TCC.find(q=>q.key===R.key&&q.k===R.k);
@@ -6973,7 +6973,7 @@ function tcCabTick(dt){
   if(cabCool>0)cabCool-=dt;
   if(!cabRide){
     if(cabCool>0||riding||busDrv)return;
-    const bx=Math.floor(P.x),bz=Math.floor(P.z),by=Math.floor(P.y-.1);
+    const bx=Math.floor(P.x),bz=Math.floor(P.z),by=Math.floor(P.y+.05);
     if(get(bx,by,bz)!==GTAP||!tcCarpetOK(bx,by,bz))return;
     for(const c of TCC){if(!c.pos)continue;
       if(Math.hypot(c.pos.x-P.x,c.pos.z-P.z)<1&&Math.abs(c.pos.y-2.35-P.y)<2.2){
