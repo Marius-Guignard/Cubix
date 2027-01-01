@@ -4675,6 +4675,7 @@ function genModal(g,fresh){
     const draw=()=>{
       box.innerHTML='';
       box.appendChild(el('div','',(g.relay?'🔁 Régénérateur — ':'⚡ Générateur sans fil — ')+(genLive(g)?'🟢 allumé':(g.relay&&g.on?'🟠 en attente de courant sur la ligne':'🔴 éteint'))));
+      if(g.relay&&g.on&&!genLive(g)){const w=el('div','',' 🔎 '+gridWhy(g));w.style.color='#ffd86b';box.appendChild(w)}
       box.appendChild(el('div','','👤 Titulaire : '+(g.name||'—')));
       if(g.relay)box.appendChild(el('div','','🆓 Gratuit : il ne marche que si la ligne électrique qui arrive à lui est sous tension.'));else box.appendChild(el('div','','💶 '+String(GENCOST).replace('.',',')+' € par minute (5 € pour 10 min) tant qu\'il est allumé · solde : '+((cur.money||0).toFixed(2).replace('.',','))+' €'+((cur.genDebt||0)>=.01?' · facture à venir : '+cur.genDebt.toFixed(2).replace('.',',')+' €':'')));
       const cfg=el('div','');cfg.style.cssText='margin:8px 0';
@@ -6588,16 +6589,26 @@ function gridCompute(){
   for(let it=0;it<8;it++){
     const nl={};
     for(const L of lines){
-      nl[L.id]=[L.poles[0],L.poles[L.poles.length-1]].some(f=>els.some(e=>(!chunkMap.has(ckey(e.x>>4,e.z>>4))||get(e.x,e.y,e.z)===LELEC)&&Math.hypot(e.x-f[0],e.z-f[2])<=4.5&&Math.abs(e.y-f[1])<=6&&genCtl(e.x,e.y,e.z)===true))}
+      nl[L.id]=[L.poles[0],L.poles[L.poles.length-1]].some(f=>els.some(e=>(!chunkMap.has(ckey(e.x>>4,e.z>>4))||get(e.x,e.y,e.z)===LELEC)&&Math.hypot(e.x-f[0],e.z-f[2])<=4.5&&Math.abs(e.y-f[1])<=40&&genCtl(e.x,e.y,e.z)===true))}
     let ch=false;
     relays.forEach((g,i)=>{
       if(frozen[i])return;
-      const v=get(g.x,g.y,g.z)===RELAY&&lines.some(l=>nl[l.id]&&[l.poles[0],l.poles[l.poles.length-1]].some(e=>Math.hypot(g.x-e[0],g.z-e[2])<=4.5&&Math.abs(g.y-e[1])<=6));
+      const v=get(g.x,g.y,g.z)===RELAY&&lines.some(l=>nl[l.id]&&[l.poles[0],l.poles[l.poles.length-1]].some(e=>Math.hypot(g.x-e[0],g.z-e[2])<=4.5&&Math.abs(g.y-e[1])<=40));
       if(v!==(g._live===true)){g._live=v;ch=true}});
     live=nl;if(!ch)break}
   GRIDLIVE=live;
   relays.forEach((g,i)=>{if((g._live===true)!==prev[i]){genApply(g);RPT=-9;say(g._live?'⚡ Régénérateur alimenté par la ligne.':'⚡ Régénérateur : plus de courant sur la ligne.',g._live?'#8be28b':'#ff8a8a')}})}
 let GRIDLIVE={};
+function gridWhy(g){
+  const lines=(cur&&cur.lines)||[],els=(cur&&cur.lels)||[];
+  const near=lines.filter(l=>[l.poles[0],l.poles[l.poles.length-1]].some(e=>Math.hypot(g.x-e[0],g.z-e[2])<=4.5));
+  if(!lines.length)return 'Aucune ligne électrique n\'existe.';
+  if(!near.length){let d=1e9;lines.forEach(l=>[l.poles[0],l.poles[l.poles.length-1]].forEach(e=>{d=Math.min(d,Math.hypot(g.x-e[0],g.z-e[2]))}));return 'Le régénérateur est à '+Math.round(d)+' blocs du bout de ligne le plus proche : il faut être à moins de 4 blocs.'}
+  let best=1e9,pw=false;
+  near.forEach(l=>[l.poles[0],l.poles[l.poles.length-1]].forEach(f=>els.forEach(e=>{const d=Math.hypot(e.x-f[0],e.z-f[2]);if(d<best){best=d;pw=genCtl(e.x,e.y,e.z)===true}})));
+  if(!els.length||best>4.5)return 'Ligne trouvée, mais aucun électrificateur à moins de 4 blocs de ses bouts'+(els.length?' (le plus proche est à '+Math.round(best)+' blocs).':'.');
+  if(!pw)return 'Ligne et électrificateur trouvés, mais l\'électrificateur n\'est pas dans une zone alimentée.';
+  return 'Tout semble relié : le courant arrive d\'ici une seconde.'}
 setInterval(()=>{try{if(mode==='game'&&cur)gridCompute()}catch(e){}},1000);
 let LINEOPEN=null;
 function polePlace(x,y,z){
@@ -6700,8 +6711,8 @@ function tcRemoveStation(s){
   D.st=D.st.filter(o=>o!==s);D.st.forEach(o=>{o.links=o.links.filter(i=>i!==s.id)});needSave=true;tcCalc()}
 function tcMotorNear(a){
   /* zone pas chargée : on garde le moteur déjà connu (sinon la ligne s'arrête d'un coup) */
-  if(!chunkMap.has(ckey((a.x-2)>>4,(a.z-2)>>4))||!chunkMap.has(ckey((a.x+2)>>4,(a.z+2)>>4))||!chunkMap.has(ckey((a.x-2)>>4,(a.z+2)>>4))||!chunkMap.has(ckey((a.x+2)>>4,(a.z-2)>>4)))return a._mot||null;
-  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=-1;dy<=1;dy++)if(get(a.x+dx,a.y+dy,a.z+dz)===GMOT)return(a._mot={x:a.x+dx,y:a.y+dy,z:a.z+dz});
+  if(!chunkMap.has(ckey((a.x-5)>>4,(a.z-5)>>4))||!chunkMap.has(ckey((a.x+5)>>4,(a.z+5)>>4))||!chunkMap.has(ckey((a.x-5)>>4,(a.z+5)>>4))||!chunkMap.has(ckey((a.x+5)>>4,(a.z-5)>>4)))return a._mot||null;
+  for(let dx=-5;dx<=5;dx++)for(let dz=-5;dz<=5;dz++)for(let dy=-3;dy<=3;dy++)if(get(a.x+dx,a.y+dy,a.z+dz)===GMOT)return(a._mot={x:a.x+dx,y:a.y+dy,z:a.z+dz});
   a._mot=null;return null}
 function tcTop(a){return a.t==='p'?a.y+3.0:a.y+4.36}
 function tcCalc(){
@@ -6722,7 +6733,7 @@ function tcCalc(){
     L.key=L.anchor?L.anchor.id:ord[0].id;
     for(const a of ord){if(a.t!=='p')continue;const m=tcMotorNear(a);if(m){TCMOT.set(a.id,m);if(!L.mot)L.mot=m}}
     L.cab=L.anchor?(L.anchor.cab||0):0;L.speed=L.anchor?Math.min(8,L.anchor.speed||3):3;L.on=!!(L.anchor&&L.anchor.on);
-    L.powered=!!(L.mot&&genCtl(L.mot.x,L.mot.y,L.mot.z)===true);
+    L.powered=!!(L.mot&&(genCtl(L.mot.x,L.mot.y,L.mot.z)===true||(cur.gens||[]).some(g=>genLive(g)&&Math.hypot(L.mot.x-g.x,L.mot.y-g.y,L.mot.z-g.z)<=g.r)));
     L.running=L.valid&&!!L.mot&&L.powered&&L.on&&L.speed>0;
     tcGeom(L);tcLimSnap(L);TCL.push(L)}
   const sig=JSON.stringify([D.st.map(a=>[a.id,a.t,a.x,a.y,a.z,a.links,TCMOT.has(a.id)?1:0,a.t==='p'?(a.cab||0):0]),(D.sc||[]).map(q=>q.id)]);
@@ -6823,7 +6834,8 @@ function tcStatus(L){
   if(!L)return['AUCUNE LIGNE','#8a8f98'];
   if(!L.valid)return['2 POULIES REQUISES','#f0a030'];
   if(!L.mot)return['PAS DE MOTEUR','#f0a030'];
-  if(!L.powered)return[L.on?'NON ALIMENTÉE':'ARRÊT','#e05050'];
+  if(!L.mot)return['PAS DE MOTEUR','#e05050'];
+  if(!L.powered){const gc=genCtl(L.mot.x,L.mot.y,L.mot.z);return[gc===null?'AUCUN GÉNÉRATEUR':(L.on?'GÉNÉRATEUR ÉTEINT':'ARRÊT'),'#e05050']}
   if(L.on)return(L.vnow||0)<L.speed-.05?['DÉMARRAGE','#f0c040']:['EN ROUTE','#50d070'];
   return(L.vnow||0)>.05?['FREINAGE','#f0a030']:['ARRÊT','#e05050']}
 const TCB=[{k:'sp-',x:8,y:172,w:62,h:76,t:'−'},{k:'sp+',x:178,y:172,w:62,h:76,t:'+'},{k:'on',x:254,y:172,w:120,h:76,t:'▶ MARCHE'},{k:'off',x:386,y:172,w:118,h:76,t:'■ ARRÊT'}];
@@ -6832,7 +6844,7 @@ function tcScrDraw(S,L){
   g.fillStyle='#16304f';g.fillRect(0,0,512,40);g.fillStyle='#fff';g.font='bold 22px sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillText('TÉLÉCABINE',12,21);
   const st=tcStatus(L);g.fillStyle=st[1];g.beginPath();if(g.roundRect)g.roundRect(250,6,252,28,8);else g.rect(250,6,252,28);g.fill();g.fillStyle='#fff';g.textAlign='center';g.font='bold 17px sans-serif';g.fillText(st[0],376,21);
   g.textAlign='left';g.font='16px sans-serif';g.fillStyle='#cfe3ff';
-  const rows=L?[['Pylônes',L.ny],['Poulies',L.np],['Cabines',L.cab],['Vitesse',L.speed+' m/s'],['Courant',L.mot?(L.powered?'oui':'non'):'—']]:[['Pose une poulie et un pylône','']];
+  const rows=L?[['Pylônes',L.ny],['Poulies',L.np],['Cabines',L.cab],['Vitesse',L.speed+' m/s'],['Courant',L.mot?(L.powered?'oui':(genCtl(L.mot.x,L.mot.y,L.mot.z)===null?'aucun générateur à 20 blocs':'générateur éteint')):'pas de moteur']]:[['Pose une poulie et un pylône','']];
   rows.forEach((r,i)=>{g.fillStyle='#8fb0d8';g.fillText(r[0],12,58+i*22);g.fillStyle='#fff';g.textAlign='right';g.fillText(String(r[1]),236,58+i*22);g.textAlign='left'});
   // synoptique
   const X0=284,X1=496,YT=78,YB=122;g.strokeStyle='#4a6a94';g.lineWidth=2;g.strokeRect(258,46,246,112);
@@ -6859,7 +6871,7 @@ function tcAct(L,k){
   else if(k==='on'){
     if(!L.valid){say('🚡 Pour démarrer il faut 2 poulies : une au début, une à la fin de la ligne.','#ff8a8a');return}
     if(!L.mot){say('🚡 Pose un moteur de télécabine au pied d\'une poulie.','#ff8a8a');return}
-    a.on=true;say(L.powered?'🚡 Télécabine en route.':'🚡 Démarrage demandé, mais le moteur n\'est pas alimenté : pose un générateur à portée.','#ffe9a8')}
+    a.on=true;say(L.powered?'🚡 Télécabine en route.':'🚡 Démarrage demandé, mais le moteur n\'est pas alimenté : pose un générateur à moins de 20 blocs du moteur, et allume-le.','#ffe9a8')}
   else if(k==='off'){a.on=false;say('🚡 Télécabine arrêtée.','#ffd86b')}
   needSave=true;tcCalc();TCS.forEach(S=>S.t=0)}
 function tcPanel(L){
