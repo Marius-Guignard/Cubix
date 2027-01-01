@@ -1288,7 +1288,7 @@ let SAPB=0,SAPM=0,SAPT=0,SAPH=4;
   try{const q=parseInt(localStorage.getItem('cubix_saph'));if(q>=2&&q<=16)SAPH=q}catch(e){} }
 /* ---- restaurant : tables, chaises, caisse ---- */
 var RS_READY=false;
-var __GT={f:[]};let GPUL=0,GPYL=0,GMOT=0,GCAB=0,GSCR=0,GTAP=0;
+var __GT={f:[]};let GPUL=0,GPYL=0,GMOT=0,GCAB=0,GSCR=0,GTAP=0,GLIM=0;
 let RTAB=0,RCH=0,CASH=0,RCOUNT=0,ADOOR=0,ADOORT=0,ADET=0,DPANEL=0,GEN=0,RELEC=0,GRIDT=0,LELEC=0,RELAY=0,MBOX=0,BUSID=0,BUSSTOP=0;const DPSET=new Set(),DPK={};const ADETSET=new Set();const RCHSET=new Set(),CASHSET=new Set();const isCash=b=>CASHSET.has(b);
 INV['Restaurant']=[];
 {
@@ -1475,7 +1475,9 @@ const CASHIERID=1302;CHARBYID[CASHIERID]={id:CASHIERID,n:'Caissier',e:'💁',k:-
       GSCR=reg('Transport','Écran de télécabine',iScr,tg,tg,true);MODELS[GSCR]=[[0,4,14,16,12,16,tg]];PASSB[GSCR]=0;
       const tpT=sprite((x,y)=>{if(x<1||x>14)return[235,200,60,255];return((x+y)%6<3)?[58,62,70,255]:[48,52,60,255]});
       const iTap=sprite((x,y)=>{if(y<6||y>10)return null;if(y===6||y===10||x<1||x>14)return[235,200,60,255];return((x+y)%6<3)?[58,62,70,255]:[48,52,60,255]});
-      GTAP=reg('Transport','Tapis d\'embarquement',iTap,tpT,tg,true);MODELS[GTAP]=[[0,0,0,16,2,16,tpT]];PASSB[GTAP]=1})}
+      GTAP=reg('Transport','Tapis d\'embarquement',iTap,tpT,tg,true);MODELS[GTAP]=[[0,0,0,16,2,16,tpT]];PASSB[GTAP]=1;
+      const iLim=sprite((x,y)=>{const d=Math.hypot(x-7.5,y-7.5);if(d>7.6)return null;if(d>5.4)return[208,24,24,255];if(y>=5&&y<=10&&(x===5||x===6||x===9||x===10||((y===5||y===10||y===7)&&x>=5&&x<=10)))return[25,25,25,255];return[250,250,250,255]});
+      GLIM=reg('Transport','Vitesse limitée',iLim,iLim,iLim,true)})}
   {const mb=solidT([40,90,170]),mw=solidT([110,78,45]),mr=solidT([200,40,40]);
     const mi=sprite((x,y)=>{const e=Math.min(x,y,15-x,15-y);if(e<1)return[30,32,36,255];
       if(y>=3&&y<=8&&x>=2&&x<=13){if(y===3||y===8||x===2||x===13)return[20,50,110,255];if(y>=5&&y<=6&&x>=6&&x<=9)return[20,20,24,255];return[40,90,170,255]}
@@ -3139,6 +3141,7 @@ function doAction0(button,first){
     {const hb=get(h.x,h.y,h.z);if(hb===MBOX&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first)mbOpen(h.x,h.y,h.z);return}if(hb===GMOT&&!(keys['ShiftLeft']||keys['ShiftRight'])&&!tcHoldTool()){if(first)tcMotorClick(h.x,h.y,h.z);return}if((hb===GEN||hb===RELAY)&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first){const g=genAt(h.x,h.y,h.z);if(g)genModal(g,false)}return}if(genPcAt(h.x,h.y,h.z)&&!(keys['ShiftLeft']||keys['ShiftRight'])){const g=genNear(h.x,h.y,h.z,3);if(g){if(first)genPcPanel(g);return}}if(DPSET.has(hb)&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first)dpanelPress(h);return}if((hb===ELSWON||hb===ELSWOFF)&&!(keys['ShiftLeft']||keys['ShiftRight'])){if(first)elecToggle(h.x,h.y,h.z);return}if(SIGNK[hb]!==undefined){if(first)openSign(h.x,h.y,h.z,SIGNK[hb]);return}if(hb===SPKID){if(first)openSpeaker(h.x,h.y,h.z);return}}
     const id=HOTBAR[sel];if(!id)return;
     if(id===METROID){if(first)placeTrainAt(h);return}
+    if(id===GLIM){if(first)tcLimTool(h);return}
     if(id===BUSID){if(first)placeBusAt(h);return}
     if(id===BOARDI){if(first)boardPlace(h);return}
     if(id===MTREEI){if(first)mtreePlace(h);return}
@@ -4226,11 +4229,11 @@ setInterval(()=>{try{
   if(cur.genAcc>=.01){const c=Math.floor(cur.genAcc*100)/100;cur.genAcc-=c;cur.money=Math.round(((cur.money||0)-c)*100)/100;needSave=true;rsMoneyUI()}
 }catch(e){}},1000);
 /* ---- boîte aux lettres, facteur, facture ---- */
-function askName(title,def,okf,cancelf){
+function askName(title,def,okf,cancelf,ph){
   modalPause();
   showModal(m=>{
     m.appendChild(el('div','',title));
-    const inp=document.createElement('input');inp.type='text';inp.maxLength=20;inp.value=def||'';inp.placeholder='Prénom';
+    const inp=document.createElement('input');inp.type='text';inp.maxLength=20;inp.value=def||'';inp.placeholder=ph||'Prénom';
     inp.style.cssText='width:240px;max-width:70vw;font-size:20px;padding:8px;background:#fff;color:#111;border:2px solid #888;margin:8px 0';
     inp.addEventListener('keydown',ev=>{ev.stopPropagation();if(ev.key==='Enter'){ev.preventDefault();ok.click()}else if(ev.key==='Escape'){ev.preventDefault();no.click()}});
     inp.addEventListener('keyup',ev=>ev.stopPropagation());
@@ -6721,7 +6724,7 @@ function tcCalc(){
     L.cab=L.anchor?(L.anchor.cab||0):0;L.speed=L.anchor?Math.min(8,L.anchor.speed||3):3;L.on=!!(L.anchor&&L.anchor.on);
     L.powered=!!(L.mot&&genCtl(L.mot.x,L.mot.y,L.mot.z)===true);
     L.running=L.valid&&!!L.mot&&L.powered&&L.on&&L.speed>0;
-    tcGeom(L);TCL.push(L)}
+    tcGeom(L);tcLimSnap(L);TCL.push(L)}
   const sig=JSON.stringify([D.st.map(a=>[a.id,a.t,a.x,a.y,a.z,a.links,TCMOT.has(a.id)?1:0,a.t==='p'?(a.cab||0):0]),(D.sc||[]).map(q=>q.id)]);
   tcBuild(sig)}
 function tcGeom(L){
@@ -6976,12 +6979,50 @@ function tcCabTick(dt){
   const fy=c.pos.y-2.35;P.x=c.pos.x;P.z=c.pos.z;P.y=fy;P.vx=P.vy=P.vz=0;P.ground=true;
   if(!cabRide.armed){if(Math.hypot(c.pos.x-cabRide.sx,c.pos.z-cabRide.sz)>3)cabRide.armed=true;return}
   const t=tcCarpetNear(c.pos.x,c.pos.z,fy);if(t)tcCabLand(t)}
+/* Vitesse limitée (télécabine) : point invisible sous la ligne */
+function tcLimFind(x,y,z,maxd,lines){
+  let best=null;
+  for(const L of (lines||TCL)){if(!L.loop)continue;const lp=L.loop,n=lp.pts.length;
+    for(let i=0;i<n;i++){const a=lp.pts[i],b=lp.pts[(i+1)%n],dx=b[0]-a[0],dz=b[2]-a[2],l2=dx*dx+dz*dz;
+      let t=l2>1e-9?((x-a[0])*dx+(z-a[2])*dz)/l2:0;t=Math.max(0,Math.min(1,t));
+      const px=a[0]+dx*t,pz=a[2]+dz*t,py=a[1]+(b[1]-a[1])*t,d=Math.hypot(px-x,pz-z);
+      if(d<=maxd&&py-y>-1&&py-y<30&&(!best||d<best.d))best={L,s:lp.cum[i]+t*(lp.cum[i+1]-lp.cum[i]),d}}}
+  return best}
+function tcLimSnap(L){
+  L.lims=[];const D=cur&&cur.tc;if(!D||!D.lim||!L.loop)return;
+  for(const q of D.lim){const f=tcLimFind(q.x+.5,q.y,q.z+.5,2.6,[L]);if(f)L.lims.push({s:f.s,v:q.v})}}
+function tcLimTool(h){
+  const D=cur&&cur.tc;
+  if(!h||!D||!TCL.length){say('🚡 Visez le sol sous une ligne de télécabine avec l\'outil « Vitesse limitée ».','#ff8a8a');return}
+  const f=tcLimFind(h.x+.5,h.y,h.z+.5,2.6);
+  if(!f){say('🚡 Pas de câble au-dessus : placez l\'outil juste sous la ligne.','#ff8a8a');return}
+  if(!D.lim)D.lim=[];
+  const ex=D.lim.find(q=>Math.hypot(q.x-h.x,q.z-h.z)<=1.6&&Math.abs(q.y-h.y)<=4);
+  askName(ex?'🚡 Limitation ici : '+ex.v+' m/s. Nouvelle vitesse en m/s (0 = retirer) :':'🚡 Vitesse limitée ici (en m/s). La cabine ralentit avant ce point :',String(ex?ex.v:(D.lastLim||2)),n=>{
+    const v=Math.max(0,Math.min(8,parseFloat(String(n).replace(',','.'))||0));
+    if(!v){if(ex){D.lim.splice(D.lim.indexOf(ex),1);say('🚡 Limitation retirée.','#ffd86b')}else say('🚡 Aucune limitation ici.','#ffd86b')}
+    else{if(ex)ex.v=v;else D.lim.push({x:h.x,y:h.y,z:h.z,v});D.lastLim=v;say('🚡 Les cabines ralentissent à '+v+' m/s en passant ici.','#a8e6ff')}
+    needSave=true;tcCalc()},null,'m/s')}
+function tcCabAdv(L,c,dt,vl){
+  const len=L.loop.len,sn=(TCP[L.key]||0)+c.k*len/c.n;
+  if(c.s===undefined){c.s=sn;c.cv=vl}
+  const A=1.5,lims=L.lims||[];
+  let vt=vl;
+  if(lims.length){const sm=((c.s%len)+len)%len;
+    for(const q of lims){const d=(((q.s-sm)%len)+len)%len,pd=len-d;
+      if(pd<3)vt=Math.min(vt,q.v);else vt=Math.min(vt,Math.sqrt(q.v*q.v+2*A*d))}}
+  const lag=sn-c.s;
+  if(vt>=vl-1e-6&&lag>.02){vt=vl>.1?vl+3:0}
+  if(vt>=vl-1e-6&&lag<=.02&&vt===vl){c.s=sn;c.cv=vl;return}
+  c.cv=c.cv<vt?Math.min(vt,c.cv+A*dt):Math.max(vt,c.cv-A*dt);
+  c.s+=c.cv*dt;
+  if(sn-c.s<=0&&vt>=vl){c.s=sn;c.cv=vl}}
 function tcTick(dt,light){
   if(!TCG||!cur||!cur.tc)return;
   for(const L of TCL){
     {const tg=L.running?L.speed:0,v0=TCV[L.key]||0,ac=.8*dt;const v=v0<tg?Math.min(tg,v0+ac):Math.max(tg,v0-ac);TCV[L.key]=v;L.vnow=v;if(v>0)TCP[L.key]=(TCP[L.key]||0)+v*dt}
     if(L.loop){
-      TCC.forEach(c=>{if(c.key!==L.key)return;const s=(TCP[L.key]||0)+c.k*L.loop.len/c.n,p=tcAt(L,s);
+      TCC.forEach(c=>{if(c.key!==L.key)return;tcCabAdv(L,c,dt,L.vnow||0);const p=tcAt(L,c.s);
         c.g.position.set(p.x,p.y,p.z);c.g.rotation.y=Math.atan2(p.hx,p.hz);c.pos={x:p.x,y:p.y,z:p.z}})}}
   for(const w of TCW){const L=tcLineByKey(w.key);if(L&&L.vnow>0)w.m.rotation.y-=L.vnow/w.r*dt}
   try{tcCabTick(dt)}catch(e){}
