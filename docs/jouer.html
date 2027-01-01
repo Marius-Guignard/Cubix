@@ -6685,7 +6685,7 @@ function lineModal(){
         const b=el('button','','Supprimer');b.style.padding='4px 10px';b.addEventListener('click',()=>{cur.lines=cur.lines.filter(z=>z.id!==q.id);removeLineMesh(q.id);needSave=true;refList();redraw()});r.appendChild(b);lst.appendChild(r)})};
     refList();upd();draw()})}
 /* ---------- Télécabine : poulies, pylônes, câbles, cabines, moteur, écran ---------- */
-const TCD=1.5,TCP={},TCK={};
+const TCD=1.42,TCP={},TCK={};
 let TCL=[],TCSIG='',TCLV=1,TCT=0,TCG=null,TCW=[],TCS=[],TCC=[],TCMATS=[],TCMOT=new Map();
 function tcData(){return cur?(cur.tc||(cur.tc={st:[],sc:[],nid:1})):null}
 function tcSolid(b){return b!==0&&!PASSB[b]&&!ISW[b]}
@@ -6704,7 +6704,7 @@ function tcRemoveStation(s){
 function tcMotorNear(a){
   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=-1;dy<=1;dy++)if(get(a.x+dx,a.y+dy,a.z+dz)===GMOT)return{x:a.x+dx,y:a.y+dy,z:a.z+dz};
   return null}
-function tcTop(a){return a.t==='p'?a.y+2.33:a.y+4.36}
+function tcTop(a){return a.t==='p'?a.y+2.18:a.y+4.36}
 function tcCalc(){
   const D=cur&&cur.tc;TCL=[];TCMOT=new Map();
   if(!D){tcBuild('');return}
@@ -6796,7 +6796,7 @@ function tcBuild(sig){
         const n=L.nor[i],th=Math.atan2(-n[1],n[0]);
         const bar=new THREE.Mesh(new THREE.BoxGeometry(2*TCD+.5,.16,.22),tcMat(0x5b6169));bar.position.set(x,a.y+4.12,z);bar.rotation.y=th;TCG.add(bar);
         [-1,1].forEach(sg=>tcWheel(TCG,x+n[0]*TCD*sg,a.y+4.24,z+n[1]*TCD*sg,.16,L.key,false))}});
-    if(L.loop){const p=L.loop.pts;for(let i=0;i<p.length;i++)tcCable(TCG,p[i],p[(i+1)%p.length],cm,.055)}
+    if(L.loop){const p=L.loop.pts;for(let i=0;i<p.length;i++)tcCable(TCG,p[i],p[(i+1)%p.length],cm,.04)}
     if(L.valid&&L.cab>0){for(let k=0;k<L.cab;k++){const c=tcMkCab();TCG.add(c);TCC.push({g:c,key:L.key,k,n:L.cab})}}}
   for(const q of ((cur.tc&&cur.tc.sc)||[])){
     const cv=document.createElement('canvas');cv.width=512;cv.height=256;const tx=new THREE.CanvasTexture(cv);tx.minFilter=THREE.LinearFilter;TCATEX.push(tx);
