@@ -6701,7 +6701,7 @@ function tcAddStation(t,x,y,z){
   const D=tcData();if(!D)return;
   if(D.st.some(o=>o.x===x&&o.z===z&&Math.abs(o.y-y)<4)){say('Il y a déjà une poulie ou un pylône ici.','#ff8a8a');return}
   const st={id:D.nid++,t,x,y,z,links:[]};
-  let best=null,bd=80;
+  let best=null,bd=1e9;
   for(const o of D.st){const cap=o.t==='p'?1:2;if(o.links.length>=cap)continue;const d=Math.hypot(o.x-x,o.z-z);if(d<bd){bd=d;best=o}}
   if(best){st.links.push(best.id);best.links.push(st.id)}
   D.st.push(st);needSave=true;tcCalc();
@@ -6732,7 +6732,7 @@ function tcCalc(){
     L.anchor=ord.filter(a=>a.t==='p').sort((a,b)=>a.id-b.id)[0]||null;
     L.key=L.anchor?L.anchor.id:ord[0].id;
     for(const a of ord){if(a.t!=='p')continue;const m=tcMotorNear(a);if(m){TCMOT.set(a.id,m);if(!L.mot)L.mot=m}}
-    L.cab=L.anchor?(L.anchor.cab||0):0;L.speed=L.anchor?Math.min(8,L.anchor.speed||3):3;L.on=!!(L.anchor&&L.anchor.on);
+    L.cab=L.anchor?(L.anchor.cab||0):0;L.lvl=L.anchor?(L.anchor.speed>=10?10:Math.max(1,Math.min(8,L.anchor.speed||3))):3;L.speed=L.lvl>=10?30:L.lvl;L.on=!!(L.anchor&&L.anchor.on);
     L.powered=!!(L.mot&&(genCtl(L.mot.x,L.mot.y,L.mot.z)===true||(cur.gens||[]).some(g=>genLive(g)&&Math.hypot(L.mot.x-g.x,L.mot.y-g.y,L.mot.z-g.z)<=g.r)));
     L.running=L.valid&&!!L.mot&&L.powered&&L.on&&L.speed>0;
     tcGeom(L);tcLimSnap(L);TCL.push(L)}
@@ -6844,7 +6844,7 @@ function tcScrDraw(S,L){
   g.fillStyle='#16304f';g.fillRect(0,0,512,40);g.fillStyle='#fff';g.font='bold 22px sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillText('TÉLÉCABINE',12,21);
   const st=tcStatus(L);g.fillStyle=st[1];g.beginPath();if(g.roundRect)g.roundRect(250,6,252,28,8);else g.rect(250,6,252,28);g.fill();g.fillStyle='#fff';g.textAlign='center';g.font='bold 17px sans-serif';g.fillText(st[0],376,21);
   g.textAlign='left';g.font='16px sans-serif';g.fillStyle='#cfe3ff';
-  const rows=L?[['Pylônes',L.ny],['Poulies',L.np],['Cabines',L.cab],['Vitesse',L.speed+' m/s'],['Courant',L.mot?(L.powered?'oui':(genCtl(L.mot.x,L.mot.y,L.mot.z)===null?'aucun générateur à 20 blocs':'générateur éteint')):'pas de moteur']]:[['Pose une poulie et un pylône','']];
+  const rows=L?[['Pylônes',L.ny],['Poulies',L.np],['Cabines',L.cab],['Vitesse',L.lvl+' ('+L.speed+' m/s)'],['Courant',L.mot?(L.powered?'oui':(genCtl(L.mot.x,L.mot.y,L.mot.z)===null?'aucun générateur à 20 blocs':'générateur éteint')):'pas de moteur']]:[['Pose une poulie et un pylône','']];
   rows.forEach((r,i)=>{g.fillStyle='#8fb0d8';g.fillText(r[0],12,58+i*22);g.fillStyle='#fff';g.textAlign='right';g.fillText(String(r[1]),236,58+i*22);g.textAlign='left'});
   // synoptique
   const X0=284,X1=496,YT=78,YB=122;g.strokeStyle='#4a6a94';g.lineWidth=2;g.strokeRect(258,46,246,112);
@@ -6861,13 +6861,13 @@ function tcScrDraw(S,L){
   g.fillStyle='#0a0f18';g.fillRect(4,166,504,86);
   TCB.forEach(b=>{const act=(b.k==='on'&&L&&L.on)||(b.k==='off'&&L&&!L.on);g.fillStyle=b.k==='on'?(act?'#2f9a4e':'#245f38'):b.k==='off'?(act?'#b03a3a':'#6a2a2a'):'#2b4a78';g.beginPath();if(g.roundRect)g.roundRect(b.x,b.y,b.w,b.h,10);else g.rect(b.x,b.y,b.w,b.h);g.fill();
     g.strokeStyle='#9bb8e0';g.lineWidth=2;g.stroke();g.fillStyle='#fff';g.font='bold '+(b.t.length>2?20:38)+'px sans-serif';g.textAlign='center';g.fillText(b.t,b.x+b.w/2,b.y+b.h/2+2)});
-  g.fillStyle='#10233d';g.fillRect(74,172,100,76);g.strokeStyle='#4a6a94';g.strokeRect(74,172,100,76);g.fillStyle='#8fb0d8';g.font='14px sans-serif';g.fillText('VITESSE',124,190);g.fillStyle='#fff';g.font='bold 30px sans-serif';g.fillText(String(L?L.speed:0),124,220);g.font='13px sans-serif';g.fillStyle='#8fb0d8';g.fillText('m/s',124,238);
+  g.fillStyle='#10233d';g.fillRect(74,172,100,76);g.strokeStyle='#4a6a94';g.strokeRect(74,172,100,76);g.fillStyle='#8fb0d8';g.font='14px sans-serif';g.fillText('VITESSE',124,190);g.fillStyle='#fff';g.font='bold 30px sans-serif';g.fillText(String(L?L.lvl:0),124,220);g.font='13px sans-serif';g.fillStyle='#8fb0d8';g.fillText((L?L.speed:0)+' m/s',124,238);
   S.tx.needsUpdate=true}
 function tcAct(L,k){
   if(!L||!L.anchor){say('🚡 Il faut une poulie.','#ff8a8a');return}
   const a=L.anchor;
-  if(k==='sp+'){a.speed=Math.min(8,(a.speed||3)+1);say('🚡 Vitesse : '+a.speed+' m/s','#8be28b')}
-  else if(k==='sp-'){a.speed=Math.max(1,(a.speed||3)-1);say('🚡 Vitesse : '+a.speed+' m/s','#8be28b')}
+  if(k==='sp+'){const c=a.speed>=10?10:Math.min(8,a.speed||3);a.speed=c>=8?10:c+1;say('🚡 Vitesse '+a.speed+' = '+(a.speed>=10?30:a.speed)+' m/s','#8be28b')}
+  else if(k==='sp-'){const c=a.speed>=10?10:Math.min(8,a.speed||3);a.speed=c>=10?8:Math.max(1,c-1);say('🚡 Vitesse '+a.speed+' = '+a.speed+' m/s','#8be28b')}
   else if(k==='on'){
     if(!L.valid){say('🚡 Pour démarrer il faut 2 poulies : une au début, une à la fin de la ligne.','#ff8a8a');return}
     if(!L.mot){say('🚡 Pose un moteur de télécabine au pied d\'une poulie.','#ff8a8a');return}
@@ -6880,7 +6880,7 @@ function tcPanel(L){
     const box=el('div','');m.appendChild(box);
     const draw=()=>{box.innerHTML='';const st=tcStatus(L);
       box.appendChild(el('div','','🚡 Télécabine — '+st[0]));
-      box.appendChild(el('div','','Pylônes : '+L.ny+' · Poulies : '+L.np+' · Cabines : '+L.cab+' · Vitesse : '+L.speed+' m/s · Courant : '+(L.mot?(L.powered?'oui':'non'):'pas de moteur')));
+      box.appendChild(el('div','','Pylônes : '+L.ny+' · Poulies : '+L.np+' · Cabines : '+L.cab+' · Vitesse : '+L.lvl+' ('+L.speed+' m/s) · Courant : '+(L.mot?(L.powered?'oui':'non'):'pas de moteur')));
       const r1=el('div','mrow'),b1=el('button','','− Vitesse'),b2=el('button','','+ Vitesse'),b3=el('button','','▶ Marche'),b4=el('button','','■ Arrêt'),b5=el('button','','Fermer');
       [b1,b2,b3,b4,b5].forEach(b=>r1.appendChild(b));box.appendChild(r1);
       const go=k=>()=>{tcAct(L,k);const n=tcLineByKey(L.key);if(n)L=n;draw()};
@@ -7011,7 +7011,7 @@ function tcLimTool(h){
   if(!D.lim)D.lim=[];
   const ex=D.lim.find(q=>Math.hypot(q.x-h.x,q.z-h.z)<=1.6&&Math.abs(q.y-h.y)<=4);
   askName(ex?'🚡 Limitation ici : '+ex.v+' m/s. Nouvelle vitesse en m/s (0 = retirer) :':'🚡 Vitesse limitée ici (en m/s). La cabine ralentit avant ce point :',String(ex?ex.v:(D.lastLim||2)),n=>{
-    const v=Math.max(0,Math.min(8,parseFloat(String(n).replace(',','.'))||0));
+    const v=Math.max(0,Math.min(30,parseFloat(String(n).replace(',','.'))||0));
     if(!v){if(ex){D.lim.splice(D.lim.indexOf(ex),1);say('🚡 Limitation retirée.','#ffd86b')}else say('🚡 Aucune limitation ici.','#ffd86b')}
     else{if(ex)ex.v=v;else D.lim.push({x:h.x,y:h.y,z:h.z,v});D.lastLim=v;say('🚡 Les cabines ralentissent à '+v+' m/s en passant ici.','#a8e6ff')}
     needSave=true;tcCalc()},null,'m/s')}
@@ -7032,7 +7032,7 @@ function tcCabAdv(L,c,dt,vl){
 function tcTick(dt,light){
   if(!TCG||!cur||!cur.tc)return;
   for(const L of TCL){
-    {const tg=L.running?L.speed:0,v0=TCV[L.key]||0,ac=.8*dt;const v=v0<tg?Math.min(tg,v0+ac):Math.max(tg,v0-ac);TCV[L.key]=v;L.vnow=v;if(v>0)TCP[L.key]=(TCP[L.key]||0)+v*dt}
+    {const tg=L.running?L.speed:0,v0=TCV[L.key]||0,ac=(Math.max(tg,v0)>8?3:.8)*dt;const v=v0<tg?Math.min(tg,v0+ac):Math.max(tg,v0-ac);TCV[L.key]=v;L.vnow=v;if(v>0)TCP[L.key]=(TCP[L.key]||0)+v*dt}
     if(L.loop){
       TCC.forEach(c=>{if(c.key!==L.key)return;tcCabAdv(L,c,dt,L.vnow||0);const p=tcAt(L,c.s);
         c.g.position.set(p.x,p.y,p.z);c.g.rotation.y=Math.atan2(p.hx,p.hz);c.pos={x:p.x,y:p.y,z:p.z}})}}
